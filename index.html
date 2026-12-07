@@ -272,10 +272,14 @@ async function loadAccess(){const el=$('#access');if(!el)return;
   try{const[m,i]=await Promise.all([sb.from('members').select('user_id,email,role').eq('clinic_id',A.cid).order('email').then(ok),isAdmin()?sb.from('invites').select('email,role').eq('clinic_id',A.cid).order('email').then(ok):[]]);
     const R=r=>r==='admin'?'Администратор':'Сотрудник';
     el.innerHTML=m.map(x=>{const me=x.user_id===A.user.id;return`<div class="mrow"><div><b>${esc(x.email||'без почты')}${me?' (вы)':''}</b><small>${R(x.role)}</small></div>${isAdmin()&&!me?`<select data-mrole="${esc(x.user_id)}" aria-label="Роль"><option value="staff"${x.role==='staff'?' selected':''}>Сотрудник</option><option value="admin"${x.role==='admin'?' selected':''}>Админ</option></select><button class="del" data-mdel="${esc(x.user_id)}" aria-label="Убрать доступ">×</button>`:''}</div>`}).join('')
-      +i.map(x=>`<div class="mrow"><div><b>${esc(x.email)}</b><small>Приглашён · ${R(x.role)} · ещё не входил</small></div><button class="del" data-idel="${esc(x.email)}" aria-label="Отменить приглашение">×</button></div>`).join('')}
+      +i.map(x=>`<div class="mrow"><div><b>${esc(x.email)}</b><small>Приглашён · ${R(x.role)} · ещё не входил</small></div><button class="pill" data-ishr="${esc(x.email)}" style="flex:none">Ссылка</button><button class="del" data-idel="${esc(x.email)}" aria-label="Отменить приглашение">×</button></div>`).join('')}
   catch(e){console.error(e);el.innerHTML='<p class="muted">Не удалось загрузить список.</p>'}}
 async function invite(){const email=$('#imail').value.trim().toLowerCase(),role=$('#irole').value;if(!/^\S+@\S+\.\S+$/.test(email))return toast('Проверьте адрес почты');
-  try{ok(await sb.from('invites').upsert({clinic_id:A.cid,email,role}));$('#imail').value='';toast('Приглашение сохранено');loadAccess()}catch(e){fail(e)}}
+  try{ok(await sb.from('invites').upsert({clinic_id:A.cid,email,role}));$('#imail').value='';loadAccess();shareInvite(email)}catch(e){fail(e)}}
+const inviteText=email=>`Здравствуйте! Вас пригласили в журнал записи Mintu${A.name?' ('+A.name+')':''}. Откройте ${location.origin+location.pathname} и войдите с почтой ${email}: код для входа придёт на неё.`;
+function shareInvite(email){const t=inviteText(email);
+  dlg(`<p style="font-weight:700;margin:6px 0 4px">Доступ для ${esc(email)} открыт</p><p class="muted" style="margin:0 0 4px">Письмо само не отправляется. Перешлите человеку ссылку, например в WhatsApp или по почте:</p><p style="background:var(--bg2);border-radius:12px;padding:10px 12px;font-size:14px;margin:8px 0">${esc(t)}</p><div class="acts">${navigator.share?'<button class="btn" id="ishare">Отправить</button>':''}<button class="btn ${navigator.share?'ghost':''}" id="icopy">Скопировать</button><button class="btn ghost" data-dlg="0">Готово</button></div>`);
+  shareInvite.t=t}
 
 
 
@@ -521,6 +525,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='resetset'){draft=null;return renderSettings()}
   if(ds.mdel){if(!await ask('Убрать доступ у этого сотрудника?','Убрать'))return;try{const r=ok(await sb.from('members').delete().eq('clinic_id',A.cid).eq('user_id',ds.mdel).select('user_id'));if(!r.length)throw noRights();toast('Доступ убран');loadAccess()}catch(er){fail(er)}return}
   if(ds.idel){try{ok(await sb.from('invites').delete().eq('clinic_id',A.cid).eq('email',ds.idel));loadAccess()}catch(er){fail(er)}return}
+  if(ds.ishr)return shareInvite(ds.ishr);
+  if(t.id==='ishare'){try{await navigator.share({text:shareInvite.t})}catch(er){}return}
+  if(t.id==='icopy'){try{await navigator.clipboard.writeText(shareInvite.t);toast('Текст скопирован')}catch(er){toast('Не удалось скопировать, выделите текст вручную')}return}
   if(t.id==='aother'){return showLogin()}
   if(t.id==='aresend'){const w=60-Math.round((Date.now()-lg.sent)/1000);if(w>0)return authMsg('Отправить снова можно через '+w+' сек.');return sendCode()}
   if(t.id==='aout')return signOut();
