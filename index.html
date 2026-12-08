@@ -84,6 +84,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .week .ar{width:28px;min-height:48px;color:var(--acc);font-size:22px;font-weight:700}
 nav.tabs{display:flex;padding:4px 0 max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--line);margin-top:6px}
 nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute);min-height:52px;justify-content:center;gap:2px}
+nav.tabs button[hidden]{display:none}.mtot{font-size:clamp(32px,9vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:18px 0 2px;white-space:nowrap}.mrow .num{font-weight:700;white-space:nowrap;text-align:right}
 nav.tabs button.on{color:var(--acc);font-weight:700}
 nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .ov{position:fixed;inset:0;background:rgb(10 16 20/.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
@@ -152,6 +153,7 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 <nav class="tabs" id="tabs">
 <button data-tab="journal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Журнал</button>
 <button data-tab="patients"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M16.5 14.6c2.5.1 4.3 1.7 5 4.4"/></svg>Пациенты</button>
+<button data-tab="money" hidden><svg viewBox="0 0 24 24"><path d="M12 3v18M16.5 7.6c-.8-1.3-2.4-2.1-4.5-2.1-2.6 0-4.5 1.3-4.5 3.2 0 4.6 9.5 2.4 9.5 7 0 2-2 3.3-5 3.3-2.3 0-4.2-.9-5-2.4"/></svg>Касса</button>
 <button data-tab="settings"><svg viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Настройки</button>
 </nav>
 <div class="ov" id="sheet" hidden><div class="sh"><div class="grab"></div><div id="shc"></div></div></div>
@@ -194,8 +196,8 @@ let sb=null,chan=null,hiddenAt=0;
 const A={user:null,list:[],cid:null,role:null,name:''};
 const isAdmin=()=>A.role==='admin';
 const ok=({data,error})=>{if(error)throw error;return data};
-const toA=r=>({id:r.id,date:r.day,doctor:r.doctor,start:r.start_min,dur:r.dur,status:r.status,label:r.label,comment:r.comment,name:r.name,phone:r.phone,patientId:r.patient_id,created:Date.parse(r.created_at)||0,updated:Date.parse(r.updated_at)||0});
-const fromA=a=>({clinic_id:A.cid,id:a.id,day:a.date,doctor:a.doctor||'',start_min:+a.start,dur:+a.dur||15,status:a.status||'',label:a.label||'',comment:a.comment||'',name:a.name||'',phone:a.phone||'',patient_id:a.patientId||'',deleted:false});
+const toA=r=>({id:r.id,date:r.day,doctor:r.doctor,start:r.start_min,dur:r.dur,status:r.status,label:r.label,comment:r.comment,name:r.name,phone:r.phone,patientId:r.patient_id,paid:r.paid==null?null:+r.paid,payMethod:r.pay_method||'',created:Date.parse(r.created_at)||0,updated:Date.parse(r.updated_at)||0});
+const fromA=a=>({clinic_id:A.cid,id:a.id,day:a.date,doctor:a.doctor||'',start_min:+a.start,dur:+a.dur||15,status:a.status||'',label:a.label||'',comment:a.comment||'',name:a.name||'',phone:a.phone||'',patient_id:a.patientId||'',deleted:false,...('paid' in a?{paid:a.paid,pay_method:a.payMethod||''}:{})});
 const toP=r=>({id:r.id,name:r.name||'',phone:r.phone||'',label:r.label||'',note:r.note||''});
 const monthRange=m=>{const[y,mo]=m.split('-').map(Number);return[m+'-01',m+'-'+pad(new Date(y,mo,0).getDate())]};
 async function fetchAll(q){let out=[],from=0;for(;;){const d=ok(await q().range(from,from+999));out=out.concat(d);if(d.length<1000)return out;from+=1000}}
@@ -216,7 +218,7 @@ const api={
   async patAppts(pid){return(await fetchAll(()=>sb.from('appointments').select('*').eq('clinic_id',A.cid).eq('patient_id',pid).eq('deleted',false).order('day',{ascending:false}).order('id'))).map(toA)}
 };
 const ready=()=>{if(S.mode==='wait'){toast('Подождите, идёт загрузка');return false}return true};
-const fail=e=>{console.error(e);const m=String(e&&(e.message||e)||'');toast(e&&(e.code==='42501'||/row-level security|permission/i.test(m))?'Нет прав на это действие':/fetch|network|Load failed/i.test(m)?'Нет связи с интернетом, не сохранено':'Не удалось сохранить, попробуйте ещё раз')};
+const fail=e=>{console.error(e);const m=String(e&&(e.message||e)||'');toast(/paid|pay_method/.test(m)?'Для оплаты нужно выполнить SQL из инструкции':e&&(e.code==='42501'||/row-level security|permission/i.test(m))?'Нет прав на это действие':/fetch|network|Load failed/i.test(m)?'Нет связи с интернетом, не сохранено':'Не удалось сохранить, попробуйте ещё раз')};
 function note(t){$('#note').textContent=t||''}
 function subMonth(m){if(S.month===m||!A.cid)return;S.month=m;S.days={};
   loadMonth(m).then(d=>{if(S.month!==m)return;S.days=d;note('');render()}).catch(e=>{console.error(e);note('Не удалось загрузить записи. Проверьте интернет.')})}
@@ -313,12 +315,12 @@ const ICAL='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
 function render(){
   const d=pk(S.date),isJ=S.view==='journal';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.view));
-  $('#fab').hidden=S.view==='settings';
+  $('#fab').hidden=S.view==='settings'||S.view==='money';$('[data-tab=money]').hidden=!isAdmin();
   if(isJ){const n=S.sel.length&&visDocs().length<docs().length?visDocs().length+' из '+docs().length:'Все';
     $('#top').innerHTML=`<span class="logo">${LOGO}</span><h1><button id="dbtn" class="pill" style="font-size:20px;font-weight:800;background:none;padding:0">${d.getDate()} ${MONG[d.getMonth()]}${d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''} <small>${ICAL}</small></button></h1>${S.date!==today()?'<button class="pill" id="tday">Сегодня</button>':''}<button class="pill" id="docbtn"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3.5 19c.7-3 2.9-4.6 5.5-4.6s4.8 1.6 5.5 4.6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.5c2.2.1 3.8 1.5 4.4 3.8"/></svg>${esc(n)}</button>`;
     renderJournal();renderWeek()}
-  else{$('#weekbar').innerHTML='';$('#top').innerHTML=`<span class="logo">${LOGO}</span><h1>${S.view==='patients'?'Пациенты':'Настройки'}</h1>`;
-    if(S.view==='patients')renderPatients();else renderSettings()}
+  else{$('#weekbar').innerHTML='';$('#top').innerHTML=`<span class="logo">${LOGO}</span><h1>${{patients:'Пациенты',money:'Касса'}[S.view]||'Настройки'}</h1>`;
+    if(S.view==='patients')renderPatients();else if(S.view==='money')renderMoney();else renderSettings()}
 }
 function renderWeek(){const d=pk(S.date),mon=addDays(S.date,-((d.getDay()+6)%7)),td=today();let h='<button class="ar" data-wk="-7" aria-label="Предыдущая неделя">‹</button>';
   for(let i=0;i<7;i++){const k=addDays(mon,i);h+=`<button class="d${k===S.date?' on':''}${i>4?' we':''}${k===td?' td':''}${S.set.closed.includes(k)?' cl':''}" data-day="${k}">${WD[i]}<b>${pk(k).getDate()}</b></button>`}
@@ -354,6 +356,32 @@ function renderPatients(){const m=$('#main');
 function match(q,n){q=(q||'').trim().toLowerCase();const dg=q.replace(/\D/g,'');const all=Object.values(S.pats).filter(p=>p&&p.id);
   const r=q?all.filter(p=>String(p.name||'').toLowerCase().includes(q)||(dg.length>=3&&String(p.phone||'').replace(/\D/g,'').includes(dg))):all;
   return r.sort((a,b)=>String(a.name).localeCompare(String(b.name),'ru')).slice(0,n)}
+
+/* ---------- касса ---------- */
+const PM=[['cash','Наличные'],['card','Карта'],['transfer','Перевод']];
+const eur=n=>(Math.round((+n||0)*100)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+function renderMoney(){const m=$('#main');const td=today();if(!S.mf)S.mf=S.mt=td;
+  const y=addDays(td,-1),mon=addDays(td,-wdI(td)),m1=td.slice(0,8)+'01',pl=addDays(m1,-1),pf=pl.slice(0,8)+'01';
+  const pr=(l,f,t)=>`<button class="chip${S.mf===f&&S.mt===t?' on':''}" data-mr="${f}|${t}">${l}</button>`;
+  m.scrollTop=0;
+  m.innerHTML=`<div class="list"><div class="chips" style="margin-top:10px">${pr('Сегодня',td,td)}${pr('Вчера',y,y)}${pr('Эта неделя',mon,td)}${pr('Этот месяц',m1,td)}${pr('Прошлый месяц',pf,pl)}</div>
+  <div class="row"><label class="f"><span>С даты</span><input type="date" id="mf" value="${S.mf}"></label><label class="f"><span>По дату</span><input type="date" id="mt" value="${S.mt}"></label></div>
+  <div id="mres"><p class="muted">Загрузка…</p></div></div>`;loadMoney()}
+const dfmt=k=>{const d=pk(k);return d.getDate()+' '+MONG[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'')};
+async function loadMoney(){const f=S.mf,t=S.mt,el=()=>$('#mres');let rows;
+  try{rows=await fetchAll(()=>sb.from('appointments').select('id,day,start_min,doctor,name,patient_id,paid,pay_method').eq('clinic_id',A.cid).eq('deleted',false).gte('day',f).lte('day',t).not('paid','is',null).order('day').order('start_min').order('id'))}
+  catch(e){console.error(e);if(el())el().innerHTML=`<p class="muted">${/paid/.test(e.message||'')?'В базе ещё нет полей для оплаты. Выполните короткий SQL из инструкции и обновите страницу.':'Не удалось загрузить данные. Проверьте интернет.'}</p><button class="btn ghost" id="mreload">Повторить</button>`;return}
+  if(S.mf!==f||S.mt!==t||!el())return;
+  const by={},bm={};let tot=0;rows.forEach(r=>{const v=+r.paid||0;tot+=v;const d=by[r.doctor]||(by[r.doctor]={n:0,s:0});d.n++;d.s+=v;const k=r.pay_method||'';const b=bm[k]||(bm[k]={n:0,s:0});b.n++;b.s+=v});
+  const dn=id=>{const d=byId(docs(),id);return d?d.name:'Врач удалён из настроек'};
+  const per=f===t?dfmt(f):dfmt(f)+' – '+dfmt(t);
+  const line=(a,b,c)=>`<div class="mrow"><div><b>${a}</b><small>${b}</small></div><span class="num">${c}</span></div>`;
+  const vis=n=>n+' '+(n%10===1&&n%100!==11?'визит':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'визита':'визитов');
+  const docRows=Object.entries(by).sort((a,b)=>b[1].s-a[1].s).map(([id,v])=>line(esc(dn(id)),vis(v.n),eur(v.s))).join('');
+  const pmRows=Object.entries(bm).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>line(esc((PM.find(x=>x[0]===k)||[,'Способ не указан'])[1]),vis(v.n),eur(v.s))).join('');
+  const list=rows.length<=400?rows.map(r=>line(esc(r.name||(S.pats[r.patient_id]||{}).name||'Без имени'),esc((f===t?'':dfmt(r.day)+', ')+hm(+r.start_min)+' · '+dn(r.doctor)),eur(r.paid))).join(''):'<p class="muted">Слишком много оплат для списка, сузьте период.</p>';
+  el().innerHTML=`<div class="mtot">${eur(tot)}</div><p class="muted" style="margin:0">${esc(per)} · ${vis(rows.length)} с оплатой</p>
+  ${rows.length?`<div class="sec">По врачам</div>${docRows}<div class="sec">По способу оплаты</div>${pmRows}<div class="sec">Все оплаты</div>${list}`:'<div class="empty">За этот период оплат нет. Сумму оплаты вписывают в карточке записи.</div>'}`}
 
 /* ---------- settings ---------- */
 function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));const m=$('#main');const st=draft;
@@ -439,6 +467,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Комментарий к визиту</span><textarea id="fcom">${esc(form.comment)}</textarea></label>
+  <label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div>`);
   showSel()}
 function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.'}
@@ -448,6 +477,9 @@ async function saveAppt(){if(!ready())return;const st=S.set;
   const name=$('#fname').value.trim(),phone=$('#fphone').value.trim();if(!name){toast('Введите имя пациента');$('#fname').focus();return}
   const a={id:form.id,date:$('#fdate').value||S.date,doctor:$('#fdoc').value,start:+$('#fstart').value,dur:+$('#fdur').value,status:form.status||'',label:form.label||'',comment:$('#fcom').value.trim(),name,phone,patientId:form.patientId||'',created:form.created||Date.now(),updated:Date.now()};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date)){toast('Проверьте дату');return}
+  const pv=$('#fpaid').value.trim().replace(/\s/g,'').replace(',','.');
+  if(pv!==''&&!/^\d+(\.\d{1,2})?$/.test(pv)){toast('Сумма: только цифры, например 45 или 45,50');$('#fpaid').focus();return}
+  if(pv!==''||form.paid!=null||form.payMethod){a.paid=pv===''?null:Math.round(parseFloat(pv)*100)/100;a.payMethod=a.paid==null?'':(form.payMethod||'')}
   const dc=byId(docs(),a.doctor),wh=dc&&docHours(dc,a.date);
   if(dc&&!wh&&!await ask(`${dc.name} в этот день не работает. Записать всё равно?`,'Записать'))return;
   if(wh&&(a.start<wh[0]||a.start+a.dur>wh[1])&&!await ask(`Время вне рабочих часов врача (${hm(wh[0])}–${hm(wh[1])}). Записать всё равно?`,'Записать'))return;
@@ -472,7 +504,7 @@ function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',n
   $('#shc').dataset.pid=p.id;$('#shc').dataset.plabel=p.label||'';
   if(!isNew)api.patAppts(p.id).then(v=>{
     v.sort((x,y)=>(y.date+pad(y.start)).localeCompare(x.date+pad(x.start)));const el=$('#phist');if(!el)return;
-    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${s?' · '+esc(s.name):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
+    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${s?' · '+esc(s.name):''}${a.paid!=null?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-id],.col,.ov');if(!t)return;const ds=t.dataset;
@@ -500,6 +532,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(ds.pm)return choosePat(ds.pm);
   if(t.id==='funsel'){form.patientId='';$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
+  if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));return}
+  if(ds.mr){[S.mf,S.mt]=ds.mr.split('|');return renderMoney()}
+  if(t.id==='mreload')return loadMoney();
   if(t.closest('#flb')){form.label=ds.v;form.labelTouched=true;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.id==='fsave')return saveAppt();
   if(t.id==='fdel'){if(!ready())return;if(await ask('Удалить эту запись?','Удалить')){try{await api.delAppt(form.oldDate,form.id);closeSheet();toast('Запись удалена')}catch(er){fail(er)}}return}
@@ -548,6 +583,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.k)return setDraft(t.dataset.k,t.value);
 });
 document.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='mf'||t.id==='mt'){const f=$('#mf').value,to=$('#mt').value;if(!f||!to)return;[S.mf,S.mt]=f<=to?[f,to]:[to,f];return renderMoney()}
   if(t.id==='clinsel'){const c=A.list.find(x=>x.id===t.value);if(c){S.view='journal';openClinic(c)}return}
   if(t.dataset.mrole){try{const r=ok(await sb.from('members').update({role:t.value}).eq('clinic_id',A.cid).eq('user_id',t.dataset.mrole).select('user_id'));if(!r.length)throw noRights();toast('Роль изменена');loadAccess()}catch(er){fail(er);loadAccess()}return}if(t.dataset.n&&draft)draft[t.dataset.n]=+t.value;
   if(ed&&ed.kind==='doc'&&(t.dataset.hs||t.dataset.he)){const i=+(t.dataset.hs||t.dataset.he),h=ed.d.hours[i];if(h)h[t.dataset.hs!==undefined?0:1]=+t.value}});

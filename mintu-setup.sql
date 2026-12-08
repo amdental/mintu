@@ -204,4 +204,10 @@ begin
   end loop;
 end $$;
 
+
+-- ---------- Оплата визита (добавлено 08.12.2026) ----------
+alter table public.appointments add column if not exists paid numeric(10,2) check (paid >= 0);
+alter table public.appointments add column if not exists pay_method text not null default '';
+create index if not exists appts_paid_idx on public.appointments(clinic_id, day) where paid is not null;
+
 select 'Mintu: база готова' as result;
