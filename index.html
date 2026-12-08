@@ -32,11 +32,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg2);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;width:100%;min-height:44px}
 textarea{min-height:72px;resize:vertical}
 label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
-.top{display:flex;align-items:center;gap:8px;padding:8px max(4vw,12px);background:var(--acc);color:#fff}
-.top .pill{background:rgb(255 255 255/.18);color:#fff}
-@media (min-width:980px){.top.half{margin-right:clamp(360px,36vw,580px);border-bottom-right-radius:18px}}
+.top{display:flex;align-items:center;gap:8px;padding:8px 0 8px max(4vw,12px);border-bottom:1px solid var(--line)}
+.top .band{flex:1;align-self:stretch;margin:-8px 0 -9px 28px;min-width:24px;background:var(--acc);border-top-left-radius:22px;border-bottom-left-radius:22px}
+@media (min-width:700px){.top .band{margin-left:76px}}
 .top h1{font-size:22px;margin:0 6px 0 0;font-weight:800;flex:none;display:flex;align-items:center;gap:6px;min-height:44px}
-.top h1 small{color:#fff;font-size:18px}
+.top h1 small{color:var(--acc);font-size:18px}
 .logo{display:inline-flex;align-items:center;gap:7px;flex:none}.logo svg{width:32px;height:32px;display:block}
 .logo b{font-size:20px;font-weight:800;letter-spacing:-.02em}
 .brand{display:flex;align-items:center;gap:10px;justify-content:center;margin:26px 0 6px;color:var(--mute);font-size:13px}
@@ -332,9 +332,9 @@ function render(){
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.view));
   $('#fab').hidden=S.view==='settings'||S.view==='money';$('[data-tab=money]').hidden=!isAdmin();
   if(isJ){const n=S.sel.length&&visDocs().length<docs().length?visDocs().length+' из '+docs().length:'Все';
-    $('#top').innerHTML=`<span class="logo">${LOGO}</span><h1><button id="dbtn" class="pill" style="font-size:20px;font-weight:800;background:none;padding:0">${d.getDate()} ${MONG[d.getMonth()]}${d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''} <small>${ICAL}</small></button></h1>${S.date!==today()?'<button class="pill" id="tday">Сегодня</button>':''}<button class="pill" id="docbtn"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3.5 19c.7-3 2.9-4.6 5.5-4.6s4.8 1.6 5.5 4.6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.5c2.2.1 3.8 1.5 4.4 3.8"/></svg>${esc(n)}</button>`;
+    $('#top').innerHTML=`<span class="logo">${LOGO}</span><h1><button id="dbtn" class="pill" style="font-size:20px;font-weight:800;background:none;padding:0">${d.getDate()} ${MONG[d.getMonth()]}${d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''} <small>${ICAL}</small></button></h1>${S.date!==today()?'<button class="pill" id="tday">Сегодня</button>':''}<button class="pill" id="docbtn"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3.5 19c.7-3 2.9-4.6 5.5-4.6s4.8 1.6 5.5 4.6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.5c2.2.1 3.8 1.5 4.4 3.8"/></svg>${esc(n)}</button><span class="band"></span>`;
     renderJournal();renderWeek();renderSide()}
-  else{$('#weekbar').innerHTML='';$('#wrap').classList.remove('wide');$('#top').classList.remove('half');$('#side').innerHTML='';$('#top').innerHTML=`<span class="logo">${LOGO}</span><h1>${{patients:'Пациенты',money:'Касса'}[S.view]||'Настройки'}</h1>`;
+  else{$('#weekbar').innerHTML='';$('#wrap').classList.remove('wide');$('#side').innerHTML='';$('#top').innerHTML=`<span class="logo">${LOGO}</span><h1>${{patients:'Пациенты',money:'Касса'}[S.view]||'Настройки'}</h1><span class="band"></span>`;
     if(S.view==='patients')renderPatients();else if(S.view==='money')renderMoney();else renderSettings()}
 }
 function renderWeek(){const d=pk(S.date),mon=addDays(S.date,-((d.getDay()+6)%7)),td=today();let h='<button class="ar" data-wk="-7" aria-label="Предыдущая неделя">‹</button>';
@@ -445,7 +445,7 @@ function calGrid(y,mo,m,days){{const first=new Date(y,mo-1,1),off=(first.getDay(
       g+=`<button data-pick="${k}" class="${k===S.date?'sel':''}${k===td?' td':''}${k<td?' past':''}${cl?' cl':''}"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="var(--line)" stroke-width="3"/>${p>0?`<circle cx="24" cy="24" r="21" fill="none" stroke="${fillCol(p)}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${Math.max(2,p*C)} ${C}" transform="rotate(-90 24 24)"/>`:''}</svg><span>${i}</span></button>`}
     return `<div class="cal" data-month="${m}">${g}</div><div class="lg"><span><i style="background:#3fb56b"></i>свободно</span><span><i style="background:#f2b631"></i>наполовину</span><span><i style="background:#ef6a3a"></i>почти занято</span><span><s>дата</s> выходной, никто не работает</span></div>`}}
 const wideOK=()=>matchMedia('(min-width:980px)').matches;
-function renderSide(){const w=$('#wrap'),el=$('#side');const on=S.view==='journal'&&wideOK();w.classList.toggle('wide',on);$('#top').classList.toggle('half',on);if(!on){el.innerHTML='';return}
+function renderSide(){const w=$('#wrap'),el=$('#side');const on=S.view==='journal'&&wideOK();w.classList.toggle('wide',on);if(!on){el.innerHTML='';return}
   if(!S.sideM||S.sideFor!==S.date){S.sideM=S.date.slice(0,7);S.sideFor=S.date}
   const m=S.sideM,[y,mo]=m.split('-').map(Number);S.sideCache=S.sideCache||{};
   const head=`<div class="shh"><button class="ic" data-sm="-1" aria-label="Предыдущий месяц">‹</button><h2>${MON[mo-1]} ${y}</h2><button class="ic" data-sm="1" aria-label="Следующий месяц">›</button></div>`;
