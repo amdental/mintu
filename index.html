@@ -372,19 +372,23 @@ const dfmt=k=>{const d=pk(k);return d.getDate()+' '+MONG[d.getMonth()]+(d.getFul
 async function loadMoney(){const f=S.mf,t=S.mt,el=()=>$('#mres');let rows;
   try{rows=await fetchAll(()=>sb.from('appointments').select('id,day,start_min,doctor,name,patient_id,paid,pay_method').eq('clinic_id',A.cid).eq('deleted',false).gte('day',f).lte('day',t).not('paid','is',null).order('day').order('start_min').order('id'))}
   catch(e){console.error(e);if(el())el().innerHTML=`<p class="muted">${/paid/.test(e.message||'')?'В базе ещё нет полей для оплаты. Выполните короткий SQL из инструкции и обновите страницу.':'Не удалось загрузить данные. Проверьте интернет.'}</p><button class="btn ghost" id="mreload">Повторить</button>`;return}
-  if(S.mf!==f||S.mt!==t||!el())return;
-  const by={},bm={};let tot=0;rows.forEach(r=>{const v=+r.paid||0;tot+=v;const k=r.pay_method||'';const d=by[r.doctor]||(by[r.doctor]={n:0,s:0,m:{}});d.n++;d.s+=v;const dm=d.m[k]||(d.m[k]={n:0,s:0});dm.n++;dm.s+=v;const b=bm[k]||(bm[k]={n:0,s:0});b.n++;b.s+=v});
+  if(S.mf!==f||S.mt!==t||!el())return;S.mrows=rows;drawMoney()}
+function drawMoney(){const el=$('#mres');if(!el||!S.mrows)return;const rows=S.mrows,f=S.mf,t=S.mt;
   const dn=id=>{const d=byId(docs(),id);return d?d.name:'Врач удалён из настроек'};
+  const ids=[...docs().map(d=>d.id),...new Set(rows.map(r=>r.doctor).filter(id=>!byId(docs(),id)))];
+  if(!ids.includes(S.md))S.md=ids[0];
   const per=f===t?dfmt(f):dfmt(f)+' – '+dfmt(t);
   const line=(a,b,c)=>`<div class="mrow"><div><b>${a}</b><small>${b}</small></div><span class="num">${c}</span></div>`;
   const vis=n=>n+' '+(n%10===1&&n%100!==11?'визит':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'визита':'визитов');
   const pmName=k=>(PM.find(x=>x[0]===k)||[,'Способ не указан'])[1];
-  const sub=(a,c)=>`<div class="mrow msub"><div><span>${a}</span></div><span class="num">${c}</span></div>`;
-  const docRows=Object.entries(by).sort((a,b)=>b[1].s-a[1].s).map(([id,v])=>`<div class="mdoc">${line(esc(dn(id)),vis(v.n),eur(v.s))}${[...PM.map(x=>x[0]),''].filter(k=>v.m[k]).map(k=>sub(esc(pmName(k))+' · '+vis(v.m[k].n),eur(v.m[k].s))).join('')}</div>`).join('');
-  const pmRows=Object.entries(bm).sort((a,b)=>b[1].s-a[1].s).map(([k,v])=>line(esc(pmName(k)),vis(v.n),eur(v.s))).join('');
-  const list=rows.length<=400?rows.map(r=>line(esc(r.name||(S.pats[r.patient_id]||{}).name||'Без имени'),esc((f===t?'':dfmt(r.day)+', ')+hm(+r.start_min)+' · '+dn(r.doctor)),eur(r.paid))).join(''):'<p class="muted">Слишком много оплат для списка, сузьте период.</p>';
-  el().innerHTML=`<div class="mtot">${eur(tot)}</div><p class="muted" style="margin:0">${esc(per)} · ${vis(rows.length)} с оплатой</p>
-  ${rows.length?`<div class="sec">По врачам</div>${docRows}<div class="sec">Всего по способу оплаты</div>${pmRows}<div class="sec">Все оплаты</div>${list}`:'<div class="empty">За этот период оплат нет. Сумму оплаты вписывают в карточке записи.</div>'}`}
+  const mine=rows.filter(r=>r.doctor===S.md);let tot=0;const bm={};
+  mine.forEach(r=>{const v=+r.paid||0;tot+=v;const k=r.pay_method||'';const b=bm[k]||(bm[k]={n:0,s:0});b.n++;b.s+=v});
+  const chips=ids.length?`<div class="chips" style="margin-top:16px">${ids.map(id=>{const d=byId(docs(),id);return`<button class="chip${id===S.md?' on':''}" data-md="${esc(id)}"><i style="background:${d?col(d.color):'#d3d8dd'}"></i>${esc(dn(id))}</button>`}).join('')}</div>`:'<p class="muted">Врачи ещё не добавлены.</p>';
+  if(!S.md){el.innerHTML=chips;return}
+  const pmRows=[...PM.map(x=>x[0]),''].filter(k=>bm[k]).map(k=>line(esc(pmName(k)),vis(bm[k].n),eur(bm[k].s))).join('');
+  const list=mine.length<=400?mine.map(r=>line(esc(r.name||(S.pats[r.patient_id]||{}).name||'Без имени'),esc((f===t?'':dfmt(r.day)+', ')+hm(+r.start_min)+(r.pay_method?' · '+pmName(r.pay_method):'')),eur(r.paid))).join(''):'<p class="muted">Слишком много оплат для списка, сузьте период.</p>';
+  el.innerHTML=`${chips}<div class="sec" style="margin-top:18px">${esc(dn(S.md))}</div><div class="mtot" style="margin-top:4px">${eur(tot)}</div><p class="muted" style="margin:0">${esc(per)} · ${vis(mine.length)} с оплатой</p>
+  ${mine.length?`<div class="sec">По способу оплаты</div>${pmRows}<div class="sec">Оплаты</div>${list}`:'<div class="empty">У этого врача за выбранный период оплат нет.</div>'}`}
 
 /* ---------- settings ---------- */
 function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));const m=$('#main');const st=draft;
@@ -538,6 +542,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));return}
   if(ds.mr){[S.mf,S.mt]=ds.mr.split('|');return renderMoney()}
   if(t.id==='mreload')return loadMoney();
+  if(ds.md){S.md=ds.md;return drawMoney()}
   if(t.closest('#flb')){form.label=ds.v;form.labelTouched=true;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.id==='fsave')return saveAppt();
   if(t.id==='fdel'){if(!ready())return;if(await ask('Удалить эту запись?','Удалить')){try{await api.delAppt(form.oldDate,form.id);closeSheet();toast('Запись удалена')}catch(er){fail(er)}}return}
