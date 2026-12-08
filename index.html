@@ -33,7 +33,7 @@ input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:va
 textarea{min-height:72px;resize:vertical}
 label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
 .top{display:flex;align-items:center;gap:8px;padding:8px max(4vw,12px);border-bottom:1px solid var(--line)}
-.top h1{font-size:22px;margin:0;font-weight:800;flex:1;display:flex;align-items:center;gap:6px;min-height:44px}
+.top h1{font-size:22px;margin:0 6px 0 0;font-weight:800;flex:none;display:flex;align-items:center;gap:6px;min-height:44px}
 .top h1 small{color:var(--acc);font-size:18px}
 .logo{display:inline-flex;align-items:center;gap:7px;flex:none}.logo svg{width:32px;height:32px;display:block}
 .logo b{font-size:20px;font-weight:800;letter-spacing:-.02em}
@@ -76,7 +76,13 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .fab{position:absolute;right:16px;bottom:16px;width:56px;height:56px;border-radius:18px;background:var(--acc);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgb(15 143 120/.35);z-index:5}
 .fab[hidden]{display:none}
 .fab svg{width:26px;height:26px;stroke:#fff;stroke-width:2.4;fill:none;stroke-linecap:round}
-.wrap{position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden}
+.wrap{position:relative;flex:1;display:flex;overflow:hidden;min-height:0}
+.jw{position:relative;flex:1;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+#side{display:none}
+@media (min-width:980px){.wrap.wide #side{display:block;flex:0 0 clamp(360px,36vw,580px);overflow:auto;border-left:1px solid var(--line);padding:14px 22px 20px}
+#side .shh{display:flex;align-items:center;gap:4px;margin-bottom:8px}#side .shh h2{flex:1;margin:0;font-size:22px;font-weight:800;text-align:center}
+#side .cal{gap:8px}#side .cal .wd{font-size:14px}#side .cal button{max-width:76px;font-size:19px}
+.wrap.wide .grid{grid-template-columns:48px repeat(var(--n),minmax(150px,1fr))}}
 .week{display:flex;align-items:center;gap:2px;margin:6px 8px 0;padding:5px;border-radius:18px;background:var(--acc2);color:var(--ink)}
 .week button.d{flex:1;display:flex;flex-direction:column;align-items:center;border-radius:12px;padding:4px 0;font-size:12px;min-height:48px;justify-content:center}
 .week button.d b{font-size:18px;font-weight:700}
@@ -149,7 +155,7 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 <header class="top" id="top"><h1>Журнал записи</h1></header>
 <div id="auth" hidden><div class="lg-card" id="authc"></div></div>
 <div id="note">Загрузка…</div>
-<div class="wrap"><main id="main"></main><button class="fab" id="fab" aria-label="Новая запись"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+<div class="wrap" id="wrap"><div class="jw"><main id="main"></main><button class="fab" id="fab" aria-label="Новая запись"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div><aside id="side" aria-label="Календарь месяца"></aside></div>
 <div id="weekbar"></div>
 <nav class="tabs" id="tabs">
 <button data-tab="journal"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Журнал</button>
@@ -226,7 +232,7 @@ const api={
 const ready=()=>{if(S.mode==='wait'){toast('Подождите, идёт загрузка');return false}return true};
 const fail=e=>{console.error(e);const m=String(e&&(e.message||e)||'');toast(/paid|pay_method/.test(m)?'Для оплаты нужно выполнить SQL из инструкции':e&&(e.code==='42501'||/row-level security|permission/i.test(m))?'Нет прав на это действие':/fetch|network|Load failed/i.test(m)?'Нет связи с интернетом, не сохранено':'Не удалось сохранить, попробуйте ещё раз')};
 function note(t){$('#note').textContent=t||''}
-function subMonth(m){if(S.month===m||!A.cid)return;S.month=m;S.days={};
+function subMonth(m){if(S.month===m||!A.cid)return;S.month=m;S.days={};S.sideCache={};
   loadMonth(m).then(d=>{if(S.month!==m)return;S.days=d;note('');render()}).catch(e=>{console.error(e);note('Не удалось загрузить записи. Проверьте интернет.')})}
 const refresh=()=>{if(S.view!=='settings')render()};
 function subscribe(){if(chan)sb.removeChannel(chan);const me=chan=sb.channel('clinic-'+A.cid);let down=false;
@@ -325,16 +331,17 @@ function render(){
   $('#fab').hidden=S.view==='settings'||S.view==='money';$('[data-tab=money]').hidden=!isAdmin();
   if(isJ){const n=S.sel.length&&visDocs().length<docs().length?visDocs().length+' из '+docs().length:'Все';
     $('#top').innerHTML=`<span class="logo">${LOGO}</span><h1><button id="dbtn" class="pill" style="font-size:20px;font-weight:800;background:none;padding:0">${d.getDate()} ${MONG[d.getMonth()]}${d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():''} <small>${ICAL}</small></button></h1>${S.date!==today()?'<button class="pill" id="tday">Сегодня</button>':''}<button class="pill" id="docbtn"><svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><path d="M3.5 19c.7-3 2.9-4.6 5.5-4.6s4.8 1.6 5.5 4.6"/><circle cx="17" cy="9.5" r="2.2"/><path d="M16 14.5c2.2.1 3.8 1.5 4.4 3.8"/></svg>${esc(n)}</button>`;
-    renderJournal();renderWeek()}
-  else{$('#weekbar').innerHTML='';$('#top').innerHTML=`<span class="logo">${LOGO}</span><h1>${{patients:'Пациенты',money:'Касса'}[S.view]||'Настройки'}</h1>`;
+    renderJournal();renderWeek();renderSide()}
+  else{$('#weekbar').innerHTML='';$('#wrap').classList.remove('wide');$('#side').innerHTML='';$('#top').innerHTML=`<span class="logo">${LOGO}</span><h1>${{patients:'Пациенты',money:'Касса'}[S.view]||'Настройки'}</h1>`;
     if(S.view==='patients')renderPatients();else if(S.view==='money')renderMoney();else renderSettings()}
 }
 function renderWeek(){const d=pk(S.date),mon=addDays(S.date,-((d.getDay()+6)%7)),td=today();let h='<button class="ar" data-wk="-7" aria-label="Предыдущая неделя">‹</button>';
   for(let i=0;i<7;i++){const k=addDays(mon,i);h+=`<button class="d${k===S.date?' on':''}${i>4?' we':''}${k===td?' td':''}${S.set.closed.includes(k)?' cl':''}" data-day="${k}">${WD[i]}<b>${pk(k).getDate()}</b></button>`}
   $('#weekbar').innerHTML=`<div class="week">${h}<button class="ar" data-wk="7" aria-label="Следующая неделя">›</button></div>`}
 function renderJournal(){
-  const m=$('#main'),st=S.set,ds=visDocs().map((d,i)=>[d,i]).sort((a,b)=>(!docHours(a[0],S.date))-(!docHours(b[0],S.date))||a[1]-b[1]).map(x=>x[0]);
-  if(!ds.length){m.innerHTML=`<div class="empty"><p>Врачи ещё не добавлены.</p><button class="btn" data-tab="settings">Добавить врачей</button></div>`;return}
+  const m=$('#main'),st=S.set,ds=visDocs().filter(d=>docHours(d,S.date));
+  if(!docs().length){m.innerHTML=`<div class="empty"><p>Врачи ещё не добавлены.</p><button class="btn" data-tab="settings">Добавить врачей</button></div>`;return}
+  if(!ds.length){m.innerHTML=`<div class="empty"><p>${S.set.closed.includes(S.date)?'В этот день клиника закрыта.':'В этот день '+(visDocs().length<docs().length?'выбранные врачи не работают':'никто не работает')+'.'}</p><p class="muted">Выходные и часы работы меняются в настройках.</p></div>`;return}
   const H=rowH(st.step),slots=Math.ceil((st.end-st.start)/st.step),tot=slots*H,px=min=>(min-st.start)/st.step*H;
   document.documentElement.style.setProperty('--H',H+'px');
   const list=dayAppts(S.date).map(a=>({...a,start:+a.start,dur:+a.dur||15}));
@@ -429,11 +436,22 @@ const pickColor=()=>dlg(`<div class="shh"><h2>Цвет</h2></div><div class="pal
 
 function openCal(m){m=m||S.date.slice(0,7);const[y,mo]=m.split('-').map(Number);
   const head=`<div class="shh"><button class="ic" data-cm="-1" aria-label="Предыдущий месяц">‹</button><h2 style="text-align:center">${MON[mo-1]} ${y}</h2><button class="ic" data-cm="1" aria-label="Следующий месяц">›</button><button class="ic" data-close aria-label="Закрыть">✕</button></div>`;
-  const draw=days=>{const first=new Date(y,mo-1,1),off=(first.getDay()+6)%7,n=new Date(y,mo,0).getDate(),td=today();let g=WD.map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(off);
+  const draw=days=>head+calGrid(y,mo,m,days);
+  if(m===S.month)openSheet(draw(S.days));else{openSheet(head+'<p class="muted">Загрузка…</p>');api.monthDays(m).then(d=>{if(!$('#sheet').hidden)openSheet(draw(d))}).catch(()=>openSheet(head+'<p class="muted">Не удалось загрузить месяц</p>'))}}
+function calGrid(y,mo,m,days){{const first=new Date(y,mo-1,1),off=(first.getDay()+6)%7,n=new Date(y,mo,0).getDate(),td=today();let g=WD.map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(off);
     for(let i=1;i<=n;i++){const k=y+'-'+pad(mo)+'-'+pad(i),p=fill(days[k],k),C=2*Math.PI*21,cl=docs().length&&capacity(k)<=0;
       g+=`<button data-pick="${k}" class="${k===S.date?'sel':''}${k===td?' td':''}${k<td?' past':''}${cl?' cl':''}"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="21" fill="none" stroke="var(--line)" stroke-width="3"/>${p>0?`<circle cx="24" cy="24" r="21" fill="none" stroke="${fillCol(p)}" stroke-width="3" stroke-linecap="round" stroke-dasharray="${Math.max(2,p*C)} ${C}" transform="rotate(-90 24 24)"/>`:''}</svg><span>${i}</span></button>`}
-    return head+`<div class="cal" data-month="${m}">${g}</div><div class="lg"><span><i style="background:#3fb56b"></i>свободно</span><span><i style="background:#f2b631"></i>наполовину</span><span><i style="background:#ef6a3a"></i>почти занято</span><span><s>дата</s> выходной, никто не работает</span></div>`};
-  if(m===S.month)openSheet(draw(S.days));else{openSheet(head+'<p class="muted">Загрузка…</p>');api.monthDays(m).then(d=>{if(!$('#sheet').hidden)openSheet(draw(d))}).catch(()=>openSheet(head+'<p class="muted">Не удалось загрузить месяц</p>'))}}
+    return `<div class="cal" data-month="${m}">${g}</div><div class="lg"><span><i style="background:#3fb56b"></i>свободно</span><span><i style="background:#f2b631"></i>наполовину</span><span><i style="background:#ef6a3a"></i>почти занято</span><span><s>дата</s> выходной, никто не работает</span></div>`}}
+const wideOK=()=>matchMedia('(min-width:980px)').matches;
+function renderSide(){const w=$('#wrap'),el=$('#side');const on=S.view==='journal'&&wideOK();w.classList.toggle('wide',on);if(!on){el.innerHTML='';return}
+  if(!S.sideM||S.sideFor!==S.date){S.sideM=S.date.slice(0,7);S.sideFor=S.date}
+  const m=S.sideM,[y,mo]=m.split('-').map(Number);S.sideCache=S.sideCache||{};
+  const head=`<div class="shh"><button class="ic" data-sm="-1" aria-label="Предыдущий месяц">‹</button><h2>${MON[mo-1]} ${y}</h2><button class="ic" data-sm="1" aria-label="Следующий месяц">›</button></div>`;
+  if(m===S.month){el.innerHTML=head+calGrid(y,mo,m,S.days);return}
+  if(S.sideCache[m]){el.innerHTML=head+calGrid(y,mo,m,S.sideCache[m]);return}
+  el.innerHTML=head+'<p class="muted">Загрузка…</p>';
+  loadMonth(m).then(d=>{S.sideCache[m]=d;if(S.sideM===m)renderSide()}).catch(()=>{if(S.sideM===m)el.innerHTML=head+'<p class="muted">Не удалось загрузить месяц</p>'})}
+addEventListener('resize',()=>{if(S.view==='journal'&&wideOK()!==$('#wrap').classList.contains('wide')){S.scrolled=null;render()}});
 function openDocPick(){const sel=new Set(S.sel.length?S.sel:docs().map(d=>d.id));
   openSheet(`<div class="shh"><h2>Какие врачи видны</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><div class="chips" id="dp" style="margin:10px 0">${docs().map(d=>`<button class="chip${sel.has(d.id)?' on':''}" data-dp="${esc(d.id)}"><i style="background:${col(d.color)}"></i>${esc(d.name)}${d.role?` <small class="muted">${esc(d.role)}</small>`:''}</button>`).join('')}</div><div class="acts"><button class="btn ghost" id="dpall">Все</button><button class="btn" id="dpok">Применить</button></div>`)}
 
@@ -464,7 +482,7 @@ const setPlain=()=>JSON.parse(JSON.stringify(S.set));
 async function saveSetWith(fn){const s=await api.freshSet();fn(s);await api.putSet(s);S.set=norm(s);if(draft){draft.doctors=S.set.doctors;draft.closed=S.set.closed}}
 let form=null;
 function openAppt(a,preset){const st=S.set;const isNew=!a;
-  form=a?{...a,start:+a.start,dur:+a.dur}:{id:uid(),date:S.date,doctor:(preset&&preset.doctor)||visDocs()[0]?.id,start:(preset&&preset.start)??st.start,dur:30,status:st.statuses[0]?.id||'',label:'',comment:'',patientId:(preset&&preset.patientId)||'',name:'',phone:''};
+  form=a?{...a,start:+a.start,dur:+a.dur}:{id:uid(),date:S.date,doctor:(preset&&preset.doctor)||(visDocs().find(d=>docHours(d,S.date))||visDocs()[0])?.id,start:(preset&&preset.start)??st.start,dur:30,status:st.statuses[0]?.id||'',label:'',comment:'',patientId:(preset&&preset.patientId)||'',name:'',phone:''};
   form.oldDate=a?a.date:null;
   if(form.patientId&&S.pats[form.patientId]){const p=S.pats[form.patientId];form.name=p.name;form.phone=p.phone||'';if(isNew)form.label=p.label||''}
   else if(a){form.name=pName(a);form.phone=pPhone(a)}
@@ -550,8 +568,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(ds.wk)return setDate(addDays(S.date,+ds.wk));
   if(t.id==='tday')return setDate(today());
   if(t.id==='dbtn')return openCal();
-  if(ds.cm){const m=$('.cal')?.dataset.month||S.date.slice(0,7);const[y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+(+ds.cm),1);return openCal(d.getFullYear()+'-'+pad(d.getMonth()+1))}
-  if(ds.pick){closeSheet();return setDate(ds.pick)}
+  if(ds.sm){const[y,mo]=S.sideM.split('-').map(Number);const d=new Date(y,mo-1+(+ds.sm),1);S.sideM=d.getFullYear()+'-'+pad(d.getMonth()+1);return renderSide()}
+  if(ds.cm){const m=$('#shc .cal')?.dataset.month||S.date.slice(0,7);const[y,mo]=m.split('-').map(Number);const d=new Date(y,mo-1+(+ds.cm),1);return openCal(d.getFullYear()+'-'+pad(d.getMonth()+1))}
+  if(ds.pick){if(!$('#sheet').hidden)closeSheet();return setDate(ds.pick)}
   if(t.id==='docbtn')return openDocPick();
   if(ds.dp)return t.classList.toggle('on');
   if(t.id==='dpall'){document.querySelectorAll('#dp .chip').forEach(c=>c.classList.add('on'));return}
