@@ -22,7 +22,7 @@
    PICTURE: the day grid itself, coloured visit cards stacked in time
    COLOUR and TYPE: white ground, deep ink, teal accent, card colours from the clinic's own settings; Manrope
    LAYOUT: top bar, scrollable grid, week strip and tab bar at the thumb */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10161a);--bg2:light-dark(#f3f6f7,#182126);--ink:light-dark(#14212a,#e7eef1);--mute:light-dark(#66747d,#93a3ab);--line:light-dark(#edf1f3,#1f2a30);--line2:light-dark(#d9e1e5,#2c3a42);--acc:#0f8f78;--acc2:light-dark(#e4f6f0,#13302a);--coral:#ff7a59;--mint:#3dd6b0;--bar:light-dark(#14212a,#0a0f12);--red:#e0574f;--H:22px}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10161a);--bg2:light-dark(#f3f6f7,#182126);--ink:light-dark(#14212a,#e7eef1);--mute:light-dark(#66747d,#93a3ab);--line:light-dark(#edf1f3,#1f2a30);--line2:light-dark(#d9e1e5,#2c3a42);--acc:#0f8f78;--acc2:light-dark(#e4f6f0,#13302a);--coral:#ff7a59;--mint:#3dd6b0;--bar:light-dark(#14212a,#0a0f12);--red:#e0574f;--grid:light-dark(#d5dde2,#2a363d);--grid2:light-dark(#9fadb5,#4a5a63);--H:22px}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
@@ -52,8 +52,8 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .times{position:sticky;left:0;z-index:2;background:var(--bg);font-size:12px;color:var(--mute)}
 .times span{position:absolute;right:6px;transform:translateY(-50%);white-space:nowrap}
 .times span.h{font-size:13px;color:var(--ink);font-weight:700}
-.col{position:relative;border-left:1px solid var(--line2);cursor:copy;background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--H) - 1px),var(--line) calc(var(--H) - 1px) var(--H))}
-.col .hr{position:absolute;left:0;right:0;border-top:1px solid var(--line2);pointer-events:none}
+.col{position:relative;border-left:1px solid var(--grid2);cursor:copy;background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--H) - 1px),var(--grid) calc(var(--H) - 1px) var(--H))}
+.col .hr{position:absolute;left:0;right:0;border-top:1px solid var(--grid2);pointer-events:none}
 .ap{position:absolute;padding:1px 2px;cursor:pointer}
 .ap>div{height:100%;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 2px rgb(0 0 0/.12)}
 .ah{color:#fff;font-weight:700;font-size:12.5px;padding:2px 8px;display:flex;justify-content:space-between;gap:6px;white-space:nowrap;flex:none}
