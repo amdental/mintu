@@ -210,4 +210,35 @@ alter table public.appointments add column if not exists paid numeric(10,2) chec
 alter table public.appointments add column if not exists pay_method text not null default '';
 create index if not exists appts_paid_idx on public.appointments(clinic_id, day) where paid is not null;
 
+-- ---------- Планы лечения (добавлено 08.12.2026) ----------
+create table if not exists public.plans (
+  clinic_id   uuid not null references public.clinics(id) on delete cascade,
+  id          text not null check (length(id) between 1 and 64),
+  patient_id  text not null,
+  name        text not null default '',
+  total       numeric(10,2) not null default 0 check (total >= 0),
+  deleted     boolean not null default false,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  primary key (clinic_id, id)
+);
+create index if not exists plans_patient_idx on public.plans(clinic_id, patient_id);
+alter table public.appointments add column if not exists plan_id text not null default '';
+drop trigger if exists plans_touch on public.plans;
+create trigger plans_touch before update on public.plans for each row execute function public.touch();
+alter table public.plans enable row level security;
+drop policy if exists plans_read on public.plans;
+drop policy if exists plans_add on public.plans;
+drop policy if exists plans_edit on public.plans;
+create policy plans_read on public.plans for select to authenticated using (public.is_member(clinic_id));
+create policy plans_add on public.plans for insert to authenticated with check (public.is_member(clinic_id));
+create policy plans_edit on public.plans for update to authenticated using (public.is_member(clinic_id)) with check (public.is_member(clinic_id));
+revoke all on public.plans from anon;
+grant select, insert, update on public.plans to authenticated;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'plans') then
+    alter publication supabase_realtime add table public.plans;
+  end if;
+end $$;
+
 select 'Mintu: база готова' as result;

@@ -84,7 +84,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .week .ar{width:28px;min-height:48px;color:var(--acc);font-size:22px;font-weight:700}
 nav.tabs{display:flex;padding:4px 0 max(6px,env(safe-area-inset-bottom));border-top:1px solid var(--line);margin-top:6px}
 nav.tabs button{flex:1;display:flex;flex-direction:column;align-items:center;font-size:12px;color:var(--mute);min-height:52px;justify-content:center;gap:2px}
-nav.tabs button[hidden]{display:none}.mtot{font-size:clamp(32px,9vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:18px 0 2px;white-space:nowrap}.mdoc{border-bottom:1px solid var(--line2);padding-bottom:6px}.mdoc .mrow:first-child{border-bottom:0}.mdoc .mrow.msub:last-child{padding-bottom:6px}.mrow.msub{min-height:30px;padding:2px 0 2px 14px;border-bottom:0;font-size:14px;color:var(--mute)}.msub .num{font-weight:600;color:var(--ink)}
+nav.tabs button[hidden]{display:none}.plan{display:block;width:100%;text-align:left;border:1px solid var(--line2);border-radius:14px;padding:10px 12px;margin-top:8px}.pl1{display:flex;align-items:baseline;gap:8px}.pl1 b{font-weight:700}.pl1 small{color:var(--mute);font-size:12px}.pl1 .num{margin-left:auto;font-weight:700;white-space:nowrap}.pbar{height:6px;border-radius:3px;background:var(--bg2);margin:8px 0 6px;overflow:hidden}.pbar i{display:block;height:100%;background:var(--acc);border-radius:3px}.pl2{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:var(--mute);flex-wrap:wrap}.pl2 b{font-weight:700}.mtot{font-size:clamp(32px,9vw,44px);font-weight:800;letter-spacing:-.02em;line-height:1.1;margin:18px 0 2px;white-space:nowrap}.mdoc{border-bottom:1px solid var(--line2);padding-bottom:6px}.mdoc .mrow:first-child{border-bottom:0}.mdoc .mrow.msub:last-child{padding-bottom:6px}.mrow.msub{min-height:30px;padding:2px 0 2px 14px;border-bottom:0;font-size:14px;color:var(--mute)}.msub .num{font-weight:600;color:var(--ink)}
 .mrow .num{font-weight:700;white-space:nowrap;text-align:right}
 nav.tabs button.on{color:var(--acc);font-weight:700}
 nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -197,13 +197,16 @@ let sb=null,chan=null,hiddenAt=0;
 const A={user:null,list:[],cid:null,role:null,name:''};
 const isAdmin=()=>A.role==='admin';
 const ok=({data,error})=>{if(error)throw error;return data};
-const toA=r=>({id:r.id,date:r.day,doctor:r.doctor,start:r.start_min,dur:r.dur,status:r.status,label:r.label,comment:r.comment,name:r.name,phone:r.phone,patientId:r.patient_id,paid:r.paid==null?null:+r.paid,payMethod:r.pay_method||'',created:Date.parse(r.created_at)||0,updated:Date.parse(r.updated_at)||0});
-const fromA=a=>({clinic_id:A.cid,id:a.id,day:a.date,doctor:a.doctor||'',start_min:+a.start,dur:+a.dur||15,status:a.status||'',label:a.label||'',comment:a.comment||'',name:a.name||'',phone:a.phone||'',patient_id:a.patientId||'',deleted:false,...('paid' in a?{paid:a.paid,pay_method:a.payMethod||''}:{})});
+const toA=r=>({id:r.id,date:r.day,doctor:r.doctor,start:r.start_min,dur:r.dur,status:r.status,label:r.label,comment:r.comment,name:r.name,phone:r.phone,patientId:r.patient_id,paid:r.paid==null?null:+r.paid,payMethod:r.pay_method||'',planId:r.plan_id||'',created:Date.parse(r.created_at)||0,updated:Date.parse(r.updated_at)||0});
+const fromA=a=>({clinic_id:A.cid,id:a.id,day:a.date,doctor:a.doctor||'',start_min:+a.start,dur:+a.dur||15,status:a.status||'',label:a.label||'',comment:a.comment||'',name:a.name||'',phone:a.phone||'',patient_id:a.patientId||'',deleted:false,...('paid' in a?{paid:a.paid,pay_method:a.payMethod||''}:{}),...('planId' in a?{plan_id:a.planId||''}:{})});
 const toP=r=>({id:r.id,name:r.name||'',phone:r.phone||'',label:r.label||'',note:r.note||''});
 const monthRange=m=>{const[y,mo]=m.split('-').map(Number);return[m+'-01',m+'-'+pad(new Date(y,mo,0).getDate())]};
 async function fetchAll(q){let out=[],from=0;for(;;){const d=ok(await q().range(from,from+999));out=out.concat(d);if(d.length<1000)return out;from+=1000}}
 function daysFrom(rows){const o={};rows.forEach(r=>{const a=toA(r);(o[a.date]||(o[a.date]={date:a.date,month:a.date.slice(0,7),appts:{}})).appts[a.id]=a});return o}
 const loadMonth=async m=>{const[a,b]=monthRange(m);return daysFrom(await fetchAll(()=>sb.from('appointments').select('*').eq('clinic_id',A.cid).eq('deleted',false).gte('day',a).lte('day',b).order('day').order('id')))};
+const toPl=r=>({id:r.id,patientId:r.patient_id,name:r.name||'',total:+r.total||0,created:Date.parse(r.created_at)||0});
+const loadPlans=async()=>{const o={};try{(await fetchAll(()=>sb.from('plans').select('id,patient_id,name,total,created_at').eq('clinic_id',A.cid).eq('deleted',false).order('id'))).forEach(r=>o[r.id]=toPl(r))}catch(e){console.warn('plans',e.message)}return o};
+const patPlans=pid=>Object.values(S.plans||{}).filter(x=>x.patientId===pid).sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
 const loadPats=async()=>{const o={};(await fetchAll(()=>sb.from('patients').select('id,name,phone,label,note').eq('clinic_id',A.cid).eq('deleted',false).order('id'))).forEach(r=>o[r.id]=toP(r));return o};
 function dropAppt(id){for(const k in S.days){const d=S.days[k];if(d.appts&&d.appts[id]){d.appts={...d.appts};delete d.appts[id]}}}
 function applyAppt(a){dropAppt(a.id);if(a.date.slice(0,7)!==S.month)return;const d=S.days[a.date]||(S.days[a.date]={date:a.date,month:S.month,appts:{}});d.appts={...d.appts,[a.id]:a}}
@@ -216,6 +219,8 @@ const api={
   async freshSet(){const c=ok(await sb.from('clinics').select('settings').eq('id',A.cid).single());return JSON.parse(JSON.stringify(norm(c.settings)))},
   async putSet(s){const r=ok(await sb.from('clinics').update({settings:s}).eq('id',A.cid).select('id'));if(!r.length)throw noRights()},
   async monthDays(m){return m===S.month?S.days:loadMonth(m)},
+  async putPlan(x){ok(await sb.from('plans').upsert({clinic_id:A.cid,id:x.id,patient_id:x.patientId,name:x.name,total:x.total,deleted:false}));S.plans={...S.plans,[x.id]:{...x,created:x.created||Date.now()}}},
+  async delPlan(id){const r=ok(await sb.from('plans').update({deleted:true}).eq('clinic_id',A.cid).eq('id',id).select('id'));if(!r.length)throw noRights();S.plans={...S.plans};delete S.plans[id]},
   async patAppts(pid){return(await fetchAll(()=>sb.from('appointments').select('*').eq('clinic_id',A.cid).eq('patient_id',pid).eq('deleted',false).order('day',{ascending:false}).order('id'))).map(toA)}
 };
 const ready=()=>{if(S.mode==='wait'){toast('Подождите, идёт загрузка');return false}return true};
@@ -227,10 +232,11 @@ const refresh=()=>{if(S.view!=='settings')render()};
 function subscribe(){if(chan)sb.removeChannel(chan);const me=chan=sb.channel('clinic-'+A.cid);let down=false;
   const f='clinic_id=eq.'+A.cid;
   me.on('postgres_changes',{event:'*',schema:'public',table:'appointments',filter:f},p=>{const r=p.new;if(!r||!r.id)return;r.deleted?dropAppt(r.id):applyAppt(toA(r));refresh()})
+   .on('postgres_changes',{event:'*',schema:'public',table:'plans',filter:f},p=>{const r=p.new;if(!r||!r.id)return;S.plans={...S.plans};if(r.deleted)delete S.plans[r.id];else S.plans[r.id]=toPl(r);redrawPlans()})
    .on('postgres_changes',{event:'*',schema:'public',table:'patients',filter:f},p=>{const r=p.new;if(!r||!r.id)return;S.pats={...S.pats};if(r.deleted)delete S.pats[r.id];else S.pats[r.id]=toP(r);refresh()})
    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'clinics',filter:'id=eq.'+A.cid},p=>{const r=p.new;if(!r)return;S.set=norm(r.settings);A.name=r.name;refresh()})
    .subscribe(st=>{if(chan!==me)return;if(st==='SUBSCRIBED'){if(down){down=false;resync()}note('')}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){down=true;note('Нет связи с сервером, переподключаюсь…')}})}
-async function resync(){if(!A.cid)return;try{const[c,p,d]=await Promise.all([sb.from('clinics').select('name,settings').eq('id',A.cid).single().then(ok),loadPats(),loadMonth(S.month)]);S.set=norm(c.settings);A.name=c.name;S.pats=p;S.days=d;refresh()}catch(e){console.error(e)}}
+async function resync(){if(!A.cid)return;try{const[c,p,d]=await Promise.all([sb.from('clinics').select('name,settings').eq('id',A.cid).single().then(ok),loadPats(),loadMonth(S.month)]);S.set=norm(c.settings);A.name=c.name;S.pats=p;S.days=d;S.plans=await loadPlans();refresh()}catch(e){console.error(e)}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(A.cid&&Date.now()-hiddenAt>30000)resync()});
 
 /* ---------- вход ---------- */
@@ -265,7 +271,7 @@ async function createClinic(){const name=$('#cname').value.trim();if(!name)retur
 function openClinic(c){A.cid=c.id;A.role=c.role;A.name=c.name;ls.set('clinic',c.id);
   S.set=norm(c.settings);S.pats={};S.days={};S.month=null;S.sel=ls.get('sel_'+c.id,[]);draft=null;S.mode='db';
   $('#auth').hidden=true;$('#main').innerHTML='';note('Загрузка…');subscribe();subMonth(S.date.slice(0,7));
-  loadPats().then(p=>{S.pats=p;refresh()}).catch(e=>{console.error(e);note('Не удалось загрузить пациентов')});render()}
+  S.plans={};loadPlans().then(x=>{S.plans=x});loadPats().then(p=>{S.pats=p;refresh()}).catch(e=>{console.error(e);note('Не удалось загрузить пациентов')});render()}
 async function signOut(){try{await sb.auth.signOut()}catch(e){}location.reload()}
 async function init(){if(!window.supabase){$('#note').textContent='Не удалось загрузить программу. Проверьте интернет и обновите страницу.';return}
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -327,7 +333,7 @@ function renderWeek(){const d=pk(S.date),mon=addDays(S.date,-((d.getDay()+6)%7))
   for(let i=0;i<7;i++){const k=addDays(mon,i);h+=`<button class="d${k===S.date?' on':''}${i>4?' we':''}${k===td?' td':''}${S.set.closed.includes(k)?' cl':''}" data-day="${k}">${WD[i]}<b>${pk(k).getDate()}</b></button>`}
   $('#weekbar').innerHTML=`<div class="week">${h}<button class="ar" data-wk="7" aria-label="Следующая неделя">›</button></div>`}
 function renderJournal(){
-  const m=$('#main'),ds=visDocs(),st=S.set;
+  const m=$('#main'),st=S.set,ds=visDocs().map((d,i)=>[d,i]).sort((a,b)=>(!docHours(a[0],S.date))-(!docHours(b[0],S.date))||a[1]-b[1]).map(x=>x[0]);
   if(!ds.length){m.innerHTML=`<div class="empty"><p>Врачи ещё не добавлены.</p><button class="btn" data-tab="settings">Добавить врачей</button></div>`;return}
   const H=rowH(st.step),slots=Math.ceil((st.end-st.start)/st.step),tot=slots*H,px=min=>(min-st.start)/st.step*H;
   document.documentElement.style.setProperty('--H',H+'px');
@@ -474,18 +480,22 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Комментарий к визиту</span><textarea id="fcom">${esc(form.comment)}</textarea></label>
-  <label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>
+  <label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div>`);
-  showSel()}
+  showSel();drawPlanSel()}
+function drawPlanSel(){const w=$('#fplanw');if(!w||!form)return;const pl=form.patientId?patPlans(form.patientId):[];
+  if(!pl.length){w.innerHTML='';return}if(form.planId===undefined)form.planId=pl[0].id;
+  w.innerHTML=`<label class="f"><span>Оплата по плану лечения</span><select id="fplan">${pl.map((x,i)=>`<option value="${esc(x.id)}"${x.id===form.planId?' selected':''}>${esc(x.name||('План '+(i+1)))}${i===0?' (основной)':''} · ${eur(x.total)}</option>`).join('')}<option value=""${form.planId===''?' selected':''}>Без плана</option></select></label>`}
 function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.'}
 function choosePat(id){const p=S.pats[id];if(!p)return;form.patientId=id;$('#fname').value=p.name||'';$('#fphone').value=p.phone||'';$('#fq').value='';$('#fm').innerHTML='';
-  if(p.label&&!form.labelTouched){form.label=p.label;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===p.label))}showSel()}
+  if(p.label&&!form.labelTouched){form.label=p.label;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===p.label))}form.planId=undefined;showSel();drawPlanSel()}
 async function saveAppt(){if(!ready())return;const st=S.set;
   const name=$('#fname').value.trim(),phone=$('#fphone').value.trim();if(!name){toast('Введите имя пациента');$('#fname').focus();return}
   const a={id:form.id,date:$('#fdate').value||S.date,doctor:$('#fdoc').value,start:+$('#fstart').value,dur:+$('#fdur').value,status:form.status||'',label:form.label||'',comment:$('#fcom').value.trim(),name,phone,patientId:form.patientId||'',created:form.created||Date.now(),updated:Date.now()};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date)){toast('Проверьте дату');return}
   const pv=$('#fpaid').value.trim().replace(/\s/g,'').replace(',','.');
   if(pv!==''&&!/^\d+(\.\d{1,2})?$/.test(pv)){toast('Сумма: только цифры, например 45 или 45,50');$('#fpaid').focus();return}
+  if($('#fplan'))a.planId=$('#fplan').value;else if(form.planId)a.planId=form.planId;
   if(pv!==''||form.paid!=null||form.payMethod){a.paid=pv===''?null:Math.round(parseFloat(pv)*100)/100;a.payMethod=a.paid==null?'':(form.payMethod||'')}
   const dc=byId(docs(),a.doctor),wh=dc&&docHours(dc,a.date);
   if(dc&&!wh&&!await ask(`${dc.name} в этот день не работает. Записать всё равно?`,'Записать'))return;
@@ -507,11 +517,24 @@ function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',n
   <label class="f"><span>Метка</span></label><div class="chips" id="plb"><button class="chip${!p.label?' on':''}" data-v="">Без метки</button>${S.set.labels.map(s=>`<button class="chip${s.id===p.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Заметка о пациенте</span><textarea id="pnote">${esc(p.note||'')}</textarea></label>
   <div class="acts">${isNew?'':'<button class="btn red" id="pdel">Удалить</button><button class="btn ghost" id="pbook">Записать</button>'}<button class="btn" id="psave">Сохранить</button></div>
-  ${isNew?'':'<div class="sec">Визиты</div><div class="hist" id="phist"><p class="muted">Загрузка…</p></div>'}`);
+  ${isNew?'':'<div class="sec">Планы лечения</div><div id="pplans"><p class="muted">Загрузка…</p></div><button class="btn ghost" id="planadd" style="margin-top:8px">+ План лечения</button><div class="sec">Визиты</div><div class="hist" id="phist"><p class="muted">Загрузка…</p></div>'}`);
   $('#shc').dataset.pid=p.id;$('#shc').dataset.plabel=p.label||'';
-  if(!isNew)api.patAppts(p.id).then(v=>{
+  openPat.v=null;
+  if(!isNew)api.patAppts(p.id).then(v=>{openPat.v=v;redrawPlans();
     v.sort((x,y)=>(y.date+pad(y.start)).localeCompare(x.date+pad(x.start)));const el=$('#phist');if(!el)return;
     el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${s?' · '+esc(s.name):''}${a.paid!=null?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
+
+function redrawPlans(){const el=$('#pplans'),pid=$('#shc').dataset.pid;if(!el||!pid||!openPat.v)return;const pl=patPlans(pid);
+  if(!pl.length){el.innerHTML='<p class="muted" style="margin:0">Планов пока нет. Добавьте план с общей стоимостью лечения, и оплаты по визитам будут вычитаться из неё.</p>';return}
+  el.innerHTML=pl.map((x,i)=>{const paid=openPat.v.filter(a=>a.planId===x.id&&a.paid!=null).reduce((t,a)=>t+a.paid,0),left=x.total-paid,pc=x.total>0?Math.min(100,paid/x.total*100):0;
+    return`<button class="plan" data-plan="${esc(x.id)}"><div class="pl1"><b>${esc(x.name||('План '+(i+1)))}</b>${i===0?'<small>основной</small>':''}<span class="num">${eur(x.total)}</span></div><div class="pbar"><i style="width:${pc}%"></i></div><div class="pl2"><span>Оплачено ${eur(paid)}</span><b style="color:${left>0?'var(--coral)':'var(--acc)'}">${left>0?'Осталось '+eur(left):left<0?'Переплата '+eur(-left):'Оплачен полностью'}</b></div></button>`}).join('')}
+async function editPlan(id){const pid=$('#shc').dataset.pid;const x=id?S.plans[id]:null;const n=patPlans(pid).length;
+  const r=await dlg(`<p style="font-weight:700;margin:6px 0 4px">${x?'План лечения':'Новый план лечения'}</p><label class="f"><span>Название</span><input id="plname" value="${esc(x?x.name:(n?'':'Основной план'))}" placeholder="Например, верхняя челюсть"></label><label class="f"><span>Общая стоимость, €</span><input id="pltot" inputmode="decimal" value="${x?esc(String(x.total).replace('.',',')):''}" placeholder="12000"></label><div class="acts">${x?'<button class="btn red" data-dlg="del">Удалить</button>':''}<button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="ok">Сохранить</button></div>`);
+  if(!r)return;
+  try{if(r==='del'){if(!await ask('Удалить этот план? Оплаты в визитах останутся, но не будут к нему привязаны.','Удалить'))return;await api.delPlan(id);redrawPlans();return toast('План удалён')}
+    const tv=$('#pltot').value.trim().replace(/\s/g,'').replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(tv)){toast('Стоимость: только цифры, например 12000');return editPlan(id)}
+    await api.putPlan({id:x?x.id:uid(),patientId:pid,name:$('#plname').value.trim(),total:Math.round(parseFloat(tv)*100)/100,created:x?x.created:Date.now()});redrawPlans();toast('План сохранён')}
+  catch(er){/plans/.test(er.message||'')?toast('Для планов нужно выполнить SQL из инструкции'):fail(er)}}
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-id],.col,.ov');if(!t)return;const ds=t.dataset;
@@ -537,12 +560,14 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(ds.pm)return choosePat(ds.pm);
-  if(t.id==='funsel'){form.patientId='';$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
+  if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));return}
   if(ds.mr){[S.mf,S.mt]=ds.mr.split('|');return renderMoney()}
   if(t.id==='mreload')return loadMoney();
   if(ds.md){S.md=ds.md;return drawMoney()}
+  if(t.id==='planadd')return editPlan(null);
+  if(ds.plan)return editPlan(ds.plan);
   if(t.closest('#flb')){form.label=ds.v;form.labelTouched=true;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.id==='fsave')return saveAppt();
   if(t.id==='fdel'){if(!ready())return;if(await ask('Удалить эту запись?','Удалить')){try{await api.delAppt(form.oldDate,form.id);closeSheet();toast('Запись удалена')}catch(er){fail(er)}}return}
@@ -591,6 +616,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.k)return setDraft(t.dataset.k,t.value);
 });
 document.addEventListener('change',async e=>{const t=e.target;
+  if(t.id==='fplan'&&form){form.planId=t.value;return}
   if(t.id==='mf'||t.id==='mt'){const f=$('#mf').value,to=$('#mt').value;if(!f||!to)return;[S.mf,S.mt]=f<=to?[f,to]:[to,f];return renderMoney()}
   if(t.id==='clinsel'){const c=A.list.find(x=>x.id===t.value);if(c){S.view='journal';openClinic(c)}return}
   if(t.dataset.mrole){try{const r=ok(await sb.from('members').update({role:t.value}).eq('clinic_id',A.cid).eq('user_id',t.dataset.mrole).select('user_id'));if(!r.length)throw noRights();toast('Роль изменена');loadAccess()}catch(er){fail(er);loadAccess()}return}if(t.dataset.n&&draft)draft[t.dataset.n]=+t.value;
