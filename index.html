@@ -175,7 +175,7 @@ const MONG=['января','февраля','марта','апреля','мая'
 const WD=['пн','вт','ср','чт','пт','сб','вс'];
 const PAL=['#b9c6ff','#ffd59e','#a8ead6','#c98bd6','#f2a7c3','#ffd27a','#a6dcb8','#9cc9f0','#b8b6f5','#f6a57a','#d3d8dd','#7fcbc2','#e8a0a0','#2fa866','#e0574f','#3d7fe0','#8a94a6','#e39b1f','#8b5cf6','#0d7f8a','#c2410c'];
 const LOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#0f8f78"/><circle cx="24" cy="24" r="13" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4"/><circle cx="24" cy="24" r="13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="61.3 81.7" transform="rotate(-90 24 24)"/><path d="M24 24V15.5" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="2.6" fill="#fff"/><circle cx="11" cy="24" r="3.4" fill="#ff7a59"/></svg>';
-const DUR=[15,30,45,60,75,90,105,120,150,180,240,300];
+const DUR=[10,15,20,30,40,45,50,60,75,90,105,120,150,180,240,300];
 const DEF={doctors:[],statuses:[{id:'wait',name:'Ожидается',color:'#8a94a6'},{id:'conf',name:'Подтвердил',color:'#3d7fe0'},{id:'came',name:'Пришёл',color:'#18a77d'},{id:'no',name:'Не пришёл',color:'#e0574f'}],labels:[{id:'adult',name:'Взрослый',color:'#b9c6ff'},{id:'child',name:'Ребёнок',color:'#ffd59e'},{id:'teen',name:'Подросток',color:'#a6dcb8'}],start:480,end:1200,step:15};
 const ls={get(k,d){try{const v=localStorage.getItem('zj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('zj_'+k,JSON.stringify(v))}catch(e){}}};
 const dates=x=>Array.isArray(x)?[...new Set(x.filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))].sort():[];
@@ -183,7 +183,7 @@ const normH=(h,st,en)=>Array.isArray(h)&&h.length===7?h.map(x=>Array.isArray(x)&
 const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color)})):null;
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
   const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off)})):[];
-  return{doctors,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[15,30].includes(s.step)?s.step:15,closed:dates(s.closed)}};
+  return{doctors,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30].includes(s.step)?s.step:15,closed:dates(s.closed)}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
 const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
 let draft=null;
@@ -370,7 +370,7 @@ function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));cons
   <div class="sec">Выходные дни клиники</div><p class="muted" style="margin:-4px 0 10px">Праздники и дни, когда клиника закрыта для всех. ${cf.length?'Впереди отмечено: '+cf.length+'.':'Пока не отмечено.'}</p><button class="btn ghost" id="closedbtn">Отметить в календаре</button>
   ${grp('statuses','Статусы визита','Цвет полоски со временем на карточке. Первый ставится новой записи.','Название статуса')}
   ${grp('labels','Метки пациента','Цвет самой карточки, например взрослый или ребёнок.','Название метки')}
-  <div class="sec">Часы журнала</div><p class="muted" style="margin:-4px 0 0">С какого и до какого времени показывать журнал. Часы каждого врача задаются в его карточке.</p><div class="row"><label class="f"><span>Начало</span><select data-n="start">${opts(300,840,st.start)}</select></label><label class="f"><span>Конец</span><select data-n="end">${opts(720,1410,st.end)}</select></label><label class="f"><span>Шаг журнала</span><select data-n="step"><option value="15"${st.step===15?' selected':''}>15 минут</option><option value="30"${st.step===30?' selected':''}>30 минут</option></select></label></div>
+  <div class="sec">Часы журнала</div><p class="muted" style="margin:-4px 0 0">С какого и до какого времени показывать журнал. Часы каждого врача задаются в его карточке.</p><div class="row"><label class="f"><span>Начало</span><select data-n="start">${opts(300,840,st.start)}</select></label><label class="f"><span>Конец</span><select data-n="end">${opts(720,1410,st.end)}</select></label><label class="f"><span>Шаг журнала</span><select data-n="step"><option value="10"${st.step===10?' selected':''}>10 минут</option><option value="15"${st.step===15?' selected':''}>15 минут</option><option value="30"${st.step===30?' selected':''}>30 минут</option></select></label></div>
   <div class="acts"><button class="btn" id="saveset">Сохранить настройки</button><button class="btn ghost" id="resetset">Отменить</button></div>
   ${acct}
   <div class="sec">Где хранятся данные</div><p class="muted">В защищённой базе в Евросоюзе (Supabase, Франкфурт). Каждая клиника видит только свои записи, изменения сразу видны на всех устройствах сотрудников.</p>
@@ -425,8 +425,8 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   form.oldDate=a?a.date:null;
   if(form.patientId&&S.pats[form.patientId]){const p=S.pats[form.patientId];form.name=p.name;form.phone=p.phone||'';if(isNew)form.label=p.label||''}
   else if(a){form.name=pName(a);form.phone=pPhone(a)}
-  let to='';for(let t=st.start;t<st.end;t+=15)to+=`<option value="${t}"${t===form.start?' selected':''}>${hm(t)}</option>`;
-  if(form.start<st.start||form.start>=st.end||form.start%15)to=`<option value="${form.start}" selected>${hm(form.start)}</option>`+to;
+  const g=st.step===10?10:15;let to='';for(let t=st.start;t<st.end;t+=g)to+=`<option value="${t}"${t===form.start?' selected':''}>${hm(t)}</option>`;
+  if(form.start<st.start||form.start>=st.end||form.start%g)to=`<option value="${form.start}" selected>${hm(form.start)}</option>`+to;
   const dd=DUR.includes(form.dur)?DUR:[...DUR,form.dur].sort((x,y)=>x-y);
   openSheet(`<div class="shh"><h2>${isNew?'Новая запись':'Запись'}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
   <label class="f"><span>Пациент: найти по имени или телефону</span><input id="fq" autocomplete="off" placeholder="Начните вводить…" value="${form.patientId?'':''}"></label><div class="pm" id="fm"></div>
@@ -489,7 +489,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(ds.dp)return t.classList.toggle('on');
   if(t.id==='dpall'){document.querySelectorAll('#dp .chip').forEach(c=>c.classList.add('on'));return}
   if(t.id==='dpok'){const on=[...document.querySelectorAll('#dp .chip.on')].map(c=>c.dataset.dp);S.sel=on.length===docs().length?[]:on;ls.set('sel_'+A.cid,S.sel);closeSheet();return render()}
-  if(t.id==='fab'){if(S.view==='patients')return openPat();const nowM=new Date().getHours()*60+new Date().getMinutes();const st=S.set;let s=S.date===today()?Math.ceil(nowM/15)*15:st.start;if(s<st.start||s>=st.end)s=st.start;return openAppt(null,{start:s})}
+  if(t.id==='fab'){if(S.view==='patients')return openPat();const nowM=new Date().getHours()*60+new Date().getMinutes();const st=S.set;let s=S.date===today()?Math.ceil(nowM/(st.step===10?10:15))*(st.step===10?10:15):st.start;if(s<st.start||s>=st.end)s=st.start;return openAppt(null,{start:s})}
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=S.set.step===30?44:22;const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(ds.pm)return choosePat(ds.pm);
