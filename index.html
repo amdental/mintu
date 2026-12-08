@@ -210,6 +210,7 @@ const api={
   async delAppt(date,id){const r=ok(await sb.from('appointments').update({deleted:true}).eq('clinic_id',A.cid).eq('id',id).select('id'));if(!r.length)throw noRights();dropAppt(id);render()},
   async putPat(p){ok(await sb.from('patients').upsert({clinic_id:A.cid,id:p.id,name:p.name||'',phone:p.phone||'',label:p.label||'',note:p.note||'',deleted:false}));S.pats={...S.pats,[p.id]:toP(p)};render()},
   async delPat(id){const r=ok(await sb.from('patients').update({deleted:true}).eq('clinic_id',A.cid).eq('id',id).select('id'));if(!r.length)throw noRights();S.pats={...S.pats};delete S.pats[id];render()},
+  async freshSet(){const c=ok(await sb.from('clinics').select('settings').eq('id',A.cid).single());return JSON.parse(JSON.stringify(norm(c.settings)))},
   async putSet(s){const r=ok(await sb.from('clinics').update({settings:s}).eq('id',A.cid).select('id'));if(!r.length)throw noRights()},
   async monthDays(m){return m===S.month?S.days:loadMonth(m)},
   async patAppts(pid){return(await fetchAll(()=>sb.from('appointments').select('*').eq('clinic_id',A.cid).eq('patient_id',pid).eq('deleted',false).order('day',{ascending:false}).order('id'))).map(toA)}
@@ -419,7 +420,7 @@ function openDocEd(id){const src=id?byId(S.set.doctors,id):null;
 function openClosed(){ed={kind:'clinic',off:[...S.set.closed],m:S.date.slice(0,7)};
   openSheet(`<div class="shh"><h2>Выходные клиники</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><p class="muted" style="margin:0">В эти дни журнал будет закрыт для всех врачей.</p><div id="offcal">${offCal()}</div><div class="acts"><button class="btn" id="csave">Сохранить</button></div>`)}
 const setPlain=()=>JSON.parse(JSON.stringify(S.set));
-async function saveSetWith(fn){const s=setPlain();fn(s);await api.putSet(s);S.set=norm(s);if(draft){draft.doctors=S.set.doctors;draft.closed=S.set.closed}}
+async function saveSetWith(fn){const s=await api.freshSet();fn(s);await api.putSet(s);S.set=norm(s);if(draft){draft.doctors=S.set.doctors;draft.closed=S.set.closed}}
 let form=null;
 function openAppt(a,preset){const st=S.set;const isNew=!a;
   form=a?{...a,start:+a.start,dur:+a.dur}:{id:uid(),date:S.date,doctor:(preset&&preset.doctor)||visDocs()[0]?.id,start:(preset&&preset.start)??st.start,dur:30,status:st.statuses[0]?.id||'',label:'',comment:'',patientId:(preset&&preset.patientId)||'',name:'',phone:''};
@@ -478,7 +479,10 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='sheet'&&e.target===t)return closeSheet();
   if(t.id==='dlg'&&e.target===t)return dlg.res&&dlg.res(null);
   if(ds.dlg!==undefined)return dlg.res(ds.dlg==='0'?null:ds.dlg);
-  if(ds.tab){S.view=ds.tab;if(ds.tab!=='settings')draft=null;if(ds.tab==='journal')S.scrolled=null;$('#main').innerHTML='';return render()}
+  if(ds.tab){if(S.view==='settings'&&ds.tab!=='settings'&&draft&&isAdmin()){const pick=o=>JSON.stringify(['statuses','labels','start','end','step'].map(k=>k==='statuses'||k==='labels'?o[k].filter(x=>x.name.trim()).map(x=>[x.name.trim(),x.color]):o[k]));
+      if(pick(draft)!==pick(S.set)){const r=await dlg(`<p style="font-weight:600;margin:6px 0 4px">Сохранить изменения в настройках?</p><p class="muted" style="margin:0">Статусы, метки или часы журнала изменены, но не сохранены.</p><div class="acts"><button class="btn ghost" data-dlg="no">Не сохранять</button><button class="btn" data-dlg="yes">Сохранить</button></div>`);
+        if(!r)return;if(r==='yes'){const b=$('#saveset');if(b){b.click();await new Promise(res=>setTimeout(res,1500))}}}}
+    S.view=ds.tab;if(ds.tab!=='settings')draft=null;if(ds.tab==='journal')S.scrolled=null;$('#main').innerHTML='';return render()}
   if(ds.close!==undefined)return closeSheet();
   if(ds.day)return setDate(ds.day);
   if(ds.wk)return setDate(addDays(S.date,+ds.wk));
@@ -510,7 +514,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(ds.color){const c=await pickColor();if(c){setDraft(ds.color+'.color',c);t.style.background=c}return}
   if(ds.add){draft[ds.add].push({id:uid(),name:'',color:ds.add==='statuses'?'#8a94a6':PAL[draft[ds.add].length%10]});renderSettings();const ins=document.querySelectorAll(`[data-k^="${ds.add}."]`);ins[ins.length-1]?.focus();return}
   if(ds.rm){const[k,i]=ds.rm.split('.');const x=draft[k][+i];if(k==='doctors'&&x.name&&!await ask(`Убрать врача «${x.name}»? Его записи перестанут показываться в журнале.`,'Убрать'))return;draft[k].splice(+i,1);return renderSettings()}
-  if(t.id==='saveset'){if(!ready())return;const s={...draft,doctors:S.set.doctors,closed:S.set.closed};for(const k of['statuses','labels'])s[k]=s[k].filter(x=>x.name.trim()).map(x=>({...x,name:x.name.trim()}));
+  if(t.id==='saveset'){if(!ready())return;let fr;try{fr=await api.freshSet()}catch(er){return fail(er)}const s={...fr,statuses:draft.statuses,labels:draft.labels,start:draft.start,end:draft.end,step:draft.step};for(const k of['statuses','labels'])s[k]=s[k].filter(x=>x.name.trim()).map(x=>({...x,name:x.name.trim()}));
     if(s.end<=s.start)return toast('Конец рабочего дня должен быть позже начала');if(!s.statuses.length)return toast('Нужен хотя бы один статус');
     try{await api.putSet(s);S.set=norm(s);draft=null;renderSettings();toast('Настройки сохранены')}catch(er){fail(er)}return}
   if(ds.doced!==undefined)return openDocEd(ds.doced);
