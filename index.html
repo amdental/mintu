@@ -183,7 +183,7 @@ const normH=(h,st,en)=>Array.isArray(h)&&h.length===7?h.map(x=>Array.isArray(x)&
 const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color)})):null;
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
   const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off)})):[];
-  return{doctors,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30].includes(s.step)?s.step:15,closed:dates(s.closed)}};
+  return{doctors,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed)}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
 const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
 let draft=null;
@@ -288,6 +288,7 @@ function shareInvite(email){const t=inviteText(email);
 
 /* ---------- helpers ---------- */
 const docs=()=>S.set.doctors;
+const rowH=s=>s===60?66:s===30?44:22;
 const wdI=k=>(pk(k).getDay()+6)%7;
 const docHours=(d,k)=>{if(S.set.closed.includes(k)||(d.off||[]).includes(k))return null;return d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end]};
 const capacity=k=>visDocs().reduce((t,d)=>{const h=docHours(d,k);return t+(h?Math.max(0,Math.min(h[1],S.set.end)-Math.max(h[0],S.set.start)):0)},0);
@@ -324,7 +325,7 @@ function renderWeek(){const d=pk(S.date),mon=addDays(S.date,-((d.getDay()+6)%7))
 function renderJournal(){
   const m=$('#main'),ds=visDocs(),st=S.set;
   if(!ds.length){m.innerHTML=`<div class="empty"><p>Врачи ещё не добавлены.</p><button class="btn" data-tab="settings">Добавить врачей</button></div>`;return}
-  const H=st.step===30?44:22,slots=Math.ceil((st.end-st.start)/st.step),tot=slots*H,px=min=>(min-st.start)/st.step*H;
+  const H=rowH(st.step),slots=Math.ceil((st.end-st.start)/st.step),tot=slots*H,px=min=>(min-st.start)/st.step*H;
   document.documentElement.style.setProperty('--H',H+'px');
   const list=dayAppts(S.date).map(a=>({...a,start:+a.start,dur:+a.dur||15}));
   let times='',hrs='';for(let t=Math.ceil(st.start/30)*30;t<st.end;t+=30){if(t===st.start)continue;times+=`<span class="${t%60?'':'h'}" style="top:${px(t)}px">${hm(t)}</span>`;if(t%60===0)hrs+=`<div class="hr" style="top:${px(t)}px"></div>`}
@@ -370,7 +371,7 @@ function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));cons
   <div class="sec">Выходные дни клиники</div><p class="muted" style="margin:-4px 0 10px">Праздники и дни, когда клиника закрыта для всех. ${cf.length?'Впереди отмечено: '+cf.length+'.':'Пока не отмечено.'}</p><button class="btn ghost" id="closedbtn">Отметить в календаре</button>
   ${grp('statuses','Статусы визита','Цвет полоски со временем на карточке. Первый ставится новой записи.','Название статуса')}
   ${grp('labels','Метки пациента','Цвет самой карточки, например взрослый или ребёнок.','Название метки')}
-  <div class="sec">Часы журнала</div><p class="muted" style="margin:-4px 0 0">С какого и до какого времени показывать журнал. Часы каждого врача задаются в его карточке.</p><div class="row"><label class="f"><span>Начало</span><select data-n="start">${opts(300,840,st.start)}</select></label><label class="f"><span>Конец</span><select data-n="end">${opts(720,1410,st.end)}</select></label><label class="f"><span>Шаг журнала</span><select data-n="step"><option value="10"${st.step===10?' selected':''}>10 минут</option><option value="15"${st.step===15?' selected':''}>15 минут</option><option value="30"${st.step===30?' selected':''}>30 минут</option></select></label></div>
+  <div class="sec">Часы журнала</div><p class="muted" style="margin:-4px 0 0">С какого и до какого времени показывать журнал. Часы каждого врача задаются в его карточке.</p><div class="row"><label class="f"><span>Начало</span><select data-n="start">${opts(300,840,st.start)}</select></label><label class="f"><span>Конец</span><select data-n="end">${opts(720,1410,st.end)}</select></label><label class="f"><span>Шаг журнала</span><select data-n="step"><option value="10"${st.step===10?' selected':''}>10 минут</option><option value="15"${st.step===15?' selected':''}>15 минут</option><option value="30"${st.step===30?' selected':''}>30 минут</option><option value="60"${st.step===60?' selected':''}>1 час</option></select></label></div>
   <div class="acts"><button class="btn" id="saveset">Сохранить настройки</button><button class="btn ghost" id="resetset">Отменить</button></div>
   ${acct}
   <div class="sec">Где хранятся данные</div><p class="muted">В защищённой базе в Евросоюзе (Supabase, Франкфурт). Каждая клиника видит только свои записи, изменения сразу видны на всех устройствах сотрудников.</p>
@@ -491,7 +492,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='dpok'){const on=[...document.querySelectorAll('#dp .chip.on')].map(c=>c.dataset.dp);S.sel=on.length===docs().length?[]:on;ls.set('sel_'+A.cid,S.sel);closeSheet();return render()}
   if(t.id==='fab'){if(S.view==='patients')return openPat();const nowM=new Date().getHours()*60+new Date().getMinutes();const st=S.set;let s=S.date===today()?Math.ceil(nowM/(st.step===10?10:15))*(st.step===10?10:15):st.start;if(s<st.start||s>=st.end)s=st.start;return openAppt(null,{start:s})}
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
-  if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=S.set.step===30?44:22;const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
+  if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(ds.pm)return choosePat(ds.pm);
   if(t.id==='funsel'){form.patientId='';$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
