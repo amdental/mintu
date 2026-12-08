@@ -177,7 +177,7 @@ const MONG=['января','февраля','марта','апреля','мая'
 const WD=['пн','вт','ср','чт','пт','сб','вс'];
 const PAL=['#b9c6ff','#ffd59e','#a8ead6','#c98bd6','#f2a7c3','#ffd27a','#a6dcb8','#9cc9f0','#b8b6f5','#f6a57a','#d3d8dd','#7fcbc2','#e8a0a0','#2fa866','#e0574f','#3d7fe0','#8a94a6','#e39b1f','#8b5cf6','#0d7f8a','#c2410c'];
 const LOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#0f8f78"/><circle cx="24" cy="24" r="13" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4"/><circle cx="24" cy="24" r="13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="61.3 81.7" transform="rotate(-90 24 24)"/><path d="M24 24V15.5" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="2.6" fill="#fff"/><circle cx="11" cy="24" r="3.4" fill="#ff7a59"/></svg>';
-const DUR=[10,15,20,30,40,45,50,60,75,90,105,120,150,180,240,300];
+const DUR=[...new Set([...Array(18)].map((_,i)=>(i+1)*10).concat([...Array(12)].map((_,i)=>(i+1)*15),[210,240,270,300,360]))].sort((x,y)=>x-y);
 const DEF={doctors:[],statuses:[{id:'wait',name:'Ожидается',color:'#8a94a6'},{id:'conf',name:'Подтвердил',color:'#3d7fe0'},{id:'came',name:'Пришёл',color:'#18a77d'},{id:'no',name:'Не пришёл',color:'#e0574f'}],labels:[{id:'adult',name:'Взрослый',color:'#b9c6ff'},{id:'child',name:'Ребёнок',color:'#ffd59e'},{id:'teen',name:'Подросток',color:'#a6dcb8'}],start:480,end:1200,step:15};
 const ls={get(k,d){try{const v=localStorage.getItem('zj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('zj_'+k,JSON.stringify(v))}catch(e){}}};
 const dates=x=>Array.isArray(x)?[...new Set(x.filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))].sort():[];
