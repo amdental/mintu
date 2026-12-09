@@ -533,7 +533,9 @@ function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').inn
 function choosePat(id){const p=S.pats[id];if(!p)return;form.patientId=id;$('#fname').value=p.name||'';$('#fphone').value=p.phone||'';$('#fq').value='';$('#fm').innerHTML='';
   if(p.label&&!form.labelTouched){form.label=p.label;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===p.label))}form.planId=undefined;showSel();drawPlanSel()}
 async function saveAppt(){if(!ready())return;const st=S.set;
-  const name=$('#fname').value.trim(),phone=$('#fphone').value.trim();if(!name){toast('Введите имя пациента');$('#fname').focus();return}
+  let name=$('#fname').value.trim(),phone=$('#fphone').value.trim();if(!name){toast('Введите имя пациента');$('#fname').focus();return}
+  if(!form.patientId){const sim=similarPats(name,phone);if(sim.length){const r=await dupAsk(sim,'Записать его');if(!r)return;
+    if(r!=='new'){const p=S.pats[r];if(!p)return;choosePat(r);name=p.name;phone=p.phone||''}}}
   const a={id:form.id,date:$('#fdate').value||S.date,doctor:$('#fdoc').value,start:+$('#fstart').value,dur:+$('#fdur').value,status:form.status||'',label:form.label||'',comment:$('#fcom').value.trim(),name,phone,patientId:form.patientId||'',created:form.created||Date.now(),updated:Date.now()};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date)){toast('Проверьте дату');return}
   const pv=$('#fpaid').value.trim().replace(/\s/g,'').replace(',','.');
@@ -553,6 +555,20 @@ async function saveAppt(){if(!ready())return;const st=S.set;
     closeSheet();if(a.date!==S.date){setDate(a.date);toast('Запись перенесена')}else toast('Запись сохранена')}
   catch(e){fail(e);btn.disabled=false;btn.textContent='Сохранить'}}
 
+
+/* ---------- похожие пациенты ---------- */
+const normN=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-zа-яё0-9 ]/g,' ').replace(/\s+/g,' ').trim();
+function lev(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;let pr=Array.from({length:b.length+1},(_,j)=>j);
+  for(let i=1;i<=a.length;i++){const cu=[i];let mn=i;for(let j=1;j<=b.length;j++){cu[j]=Math.min(pr[j]+1,cu[j-1]+1,pr[j-1]+(a[i-1]===b[j-1]?0:1));if(cu[j]<mn)mn=cu[j]}if(mn>max)return max+1;pr=cu}return pr[b.length]}
+function similarPats(name,phone,except){const n=normN(name),ns=n.split(' ').sort().join(' '),ph=String(phone||'').replace(/\D/g,'').slice(-8);const out=[];
+  if(!n)return out;const mx=n.length>=8?2:1;
+  for(const p of Object.values(S.pats)){if(!p||!p.id||p.id===except)continue;const pn=normN(p.name),pp=String(p.phone||'').replace(/\D/g,'').slice(-8);
+    const samePh=ph.length>=7&&pp===ph,nameD=Math.min(lev(n,pn,mx),lev(ns,pn.split(' ').sort().join(' '),mx));
+    if(nameD<=mx||(samePh&&lev(n,pn,4)<=4))out.push([nameD+(samePh?0:1),p])}
+  return out.sort((a,b)=>a[0]-b[0]).slice(0,4).map(x=>x[1])}
+function dupAsk(list,useLabel){const l=S.set.labels;return dlg(`<p style="font-weight:700;margin:6px 0 2px">Такой или похожий пациент уже есть</p><p class="muted" style="margin:0 0 8px">Проверьте, не тот же ли это человек.</p>
+  ${list.map(p=>{const lb=byId(l,p.label);return`<button class="pi" data-dlg="${esc(p.id)}"><span class="av" style="background:${lb?col(lb.color):'#d3d8dd'}">${esc(ini(p.name))}</span><div><b>${esc(p.name)}</b><small>${esc(p.phone||'без телефона')}</small></div><span style="color:var(--acc);font-weight:700;font-size:14px">${useLabel}</span></button>`}).join('')}
+  <div class="acts"><button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="new">Всё равно создать нового</button></div>`)}
 function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',note:''};if(!p)return;const isNew=!id;
   openSheet(`<div class="shh"><h2>${isNew?'Новый пациент':esc(p.name)}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
   <div class="row"><label class="f"><span>Имя и фамилия</span><input id="pname" value="${esc(p.name)}"></label><label class="f"><span>Телефон</span><input id="pphone" type="tel" value="${esc(p.phone||'')}" placeholder="+371 2…"></label></div>
@@ -619,6 +635,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='newpat')return openPat();
   if(t.closest('#plb')){$('#shc').dataset.plabel=ds.v;document.querySelectorAll('#plb .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.id==='psave'){if(!ready())return;const id=$('#shc').dataset.pid,old=S.pats[id]||{created:Date.now()};const name=$('#pname').value.trim();if(!name)return toast('Введите имя');
+    if(!S.pats[id]){const sim=similarPats(name,$('#pphone').value.trim(),id);if(sim.length){const r=await dupAsk(sim,'Открыть');if(!r)return;if(r!=='new'){closeSheet();return openPat(r)}}}
     try{await api.putPat({...old,id,name,phone:$('#pphone').value.trim(),label:$('#shc').dataset.plabel||'',note:$('#pnote').value.trim()});closeSheet();toast('Пациент сохранён')}catch(er){fail(er)}return}
   if(t.id==='pdel'){if(!ready())return;if(await ask('Удалить пациента из списка? Его прошлые записи в журнале останутся.','Удалить')){try{await api.delPat($('#shc').dataset.pid);closeSheet()}catch(er){fail(er)}}return}
   if(t.id==='pbook'){const id=$('#shc').dataset.pid;S.view='journal';render();return openAppt(null,{patientId:id,start:S.set.start})}
