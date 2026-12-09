@@ -387,7 +387,7 @@ function renderJournal(){
   if(S.scrolled!==S.date){S.scrolled=S.date;const first=list.length?Math.min(...list.map(a=>a.start)):st.start;const target=showNow?nowM-60:first-15;m.scrollTop=Math.max(0,px(target))}
 }
 function renderPatients(){const m=$('#main');
-  if(!m.querySelector('#pq')){m.scrollTop=0;m.innerHTML=`<div class="list"><div class="search"><input id="pq" type="search" placeholder="Поиск по имени или телефону" autocomplete="off"><button class="btn" id="newpat" style="flex:none">+ Новый</button></div><button class="btn ghost" id="plansbtn" style="margin-top:8px;min-height:40px">Планы лечения</button><div id="plist"></div></div>`;$('#pq').value=S.q}
+  if(!m.querySelector('#pq')){m.scrollTop=0;m.innerHTML=`<div class="list"><div class="search"><input id="pq" type="search" placeholder="Поиск по имени или телефону" autocomplete="off"><button class="btn" id="newpat" style="flex:none">+ Новый</button></div>${isAdmin()?'<button class="btn ghost" id="plansbtn" style="margin-top:8px;min-height:40px">Планы лечения</button>':''}<div id="plist"></div></div>`;$('#pq').value=S.q}
   const arr=match(S.q,500);
   $('#plist').innerHTML=arr.length?arr.map(p=>{const l=byId(S.set.labels,p.label);return`<button class="pi" data-pat="${esc(p.id)}"><span class="av" style="background:${l?col(l.color):'#d3d8dd'}">${esc(ini(p.name))}</span><div><b>${esc(p.name)}</b><small>${esc(p.phone||'без телефона')}${l?' · '+esc(l.name):''}</small></div></button>`}).join('')+`<p class="muted">Всего пациентов: ${Object.keys(S.pats).length}</p>`
     :`<div class="empty">${S.q?'Никого не нашли.':'Пациентов пока нет. Они появятся, когда вы добавите первую запись, или нажмите «+ Новый».'}</div>`}
@@ -536,10 +536,10 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Комментарий к визиту</span><textarea id="fcom">${esc(form.comment)}</textarea></label>
-  <label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>
+  ${isAdmin()?`<label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div>`);
   showSel();drawPlanSel()}
-function drawPlanSel(){const w=$('#fplanw');if(!w||!form)return;const pl=form.patientId?patPlans(form.patientId):[];
+function drawPlanSel(){const w=$('#fplanw');if(!w||!form||!isAdmin())return;const pl=form.patientId?patPlans(form.patientId):[];
   if(!pl.length){w.innerHTML='';return}if(form.planId===undefined)form.planId=pl[0].id;
   w.innerHTML=`<label class="f"><span>Оплата по плану лечения</span><select id="fplan">${pl.map((x,i)=>`<option value="${esc(x.id)}"${x.id===form.planId?' selected':''}>${esc(x.name||('План '+(i+1)))}${i===0?' (основной)':''} · ${eur(x.total)}</option>`).join('')}<option value=""${form.planId===''?' selected':''}>Без плана</option></select></label>`}
 function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.'}
@@ -551,10 +551,10 @@ async function saveAppt(){if(!ready())return;const st=S.set;
     if(r!=='new'){const p=S.pats[r];if(!p)return;choosePat(r);name=p.name;phone=p.phone||''}}}
   const a={id:form.id,date:$('#fdate').value||S.date,doctor:$('#fdoc').value,start:+$('#fstart').value,dur:+$('#fdur').value,status:form.status||'',label:form.label||'',comment:$('#fcom').value.trim(),name,phone,patientId:form.patientId||'',created:form.created||Date.now(),updated:Date.now()};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date)){toast('Проверьте дату');return}
-  const pv=$('#fpaid').value.trim().replace(/\s/g,'').replace(',','.');
+  const pv=$('#fpaid')?$('#fpaid').value.trim().replace(/\s/g,'').replace(',','.'):'';
   if(pv!==''&&!/^\d+(\.\d{1,2})?$/.test(pv)){toast('Сумма: только цифры, например 45 или 45,50');$('#fpaid').focus();return}
   if($('#fplan'))a.planId=$('#fplan').value;else if(form.planId)a.planId=form.planId;
-  if(pv!==''||form.paid!=null||form.payMethod){a.paid=pv===''?null:Math.round(parseFloat(pv)*100)/100;a.payMethod=a.paid==null?'':(form.payMethod||'')}
+  if(isAdmin()&&(pv!==''||form.paid!=null||form.payMethod)){a.paid=pv===''?null:Math.round(parseFloat(pv)*100)/100;a.payMethod=a.paid==null?'':(form.payMethod||'')}
   const dc=byId(docs(),a.doctor),wh=dc&&docHours(dc,a.date);
   if(dc&&!wh&&!await ask(`${dc.name} в этот день не работает. Записать всё равно?`,'Записать'))return;
   if(wh&&(a.start<wh[0]||a.start+a.dur>wh[1])&&!await ask(`Время вне рабочих часов врача (${hm(wh[0])}–${hm(wh[1])}). Записать всё равно?`,'Записать'))return;
@@ -595,12 +595,12 @@ function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',n
   <label class="f"><span>Метка</span></label><div class="chips" id="plb"><button class="chip${!p.label?' on':''}" data-v="">Без метки</button>${S.set.labels.map(s=>`<button class="chip${s.id===p.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Заметка о пациенте</span><textarea id="pnote">${esc(p.note||'')}</textarea></label>
   <div class="acts">${isNew?'':'<button class="btn red" id="pdel">Удалить</button><button class="btn ghost" id="pbook">Записать</button>'}<button class="btn" id="psave">Сохранить</button></div>
-  ${isNew?'':'<div class="sec">Планы лечения</div><div id="pplans"><p class="muted">Загрузка…</p></div><button class="btn ghost" id="planadd" style="margin-top:8px">+ План лечения</button><div class="sec">Визиты</div><div class="hist" id="phist"><p class="muted">Загрузка…</p></div>'}`);
+  ${isNew?'':(isAdmin()?'<div class="sec">Планы лечения</div><div id="pplans"><p class="muted">Загрузка…</p></div><button class="btn ghost" id="planadd" style="margin-top:8px">+ План лечения</button>':'')+'<div class="sec">Визиты</div><div class="hist" id="phist"><p class="muted">Загрузка…</p></div>'}`);
   $('#shc').dataset.pid=p.id;$('#shc').dataset.plabel=p.label||'';
   openPat.v=null;
   if(!isNew)api.patAppts(p.id).then(v=>{openPat.v=v;redrawPlans();
     v.sort((x,y)=>(y.date+pad(y.start)).localeCompare(x.date+pad(x.start)));const el=$('#phist');if(!el)return;
-    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${s?' · '+esc(s.name):''}${a.paid!=null?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
+    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
 
 function redrawPlans(){const el=$('#pplans'),pid=$('#shc').dataset.pid;if(!el||!pid||!openPat.v)return;const pl=patPlans(pid);
   if(!pl.length){el.innerHTML='<p class="muted" style="margin:0">Планов пока нет. Добавьте план с общей стоимостью лечения, и оплаты по визитам будут вычитаться из неё.</p>';return}
@@ -638,7 +638,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='fab'){if(S.view==='patients')return openPat();const nowM=new Date().getHours()*60+new Date().getMinutes();const st=S.set;let s=S.date===today()?Math.ceil(nowM/(st.step===10?10:15))*(st.step===10?10:15):st.start;if(s<st.start||s>=st.end)s=st.start;return openAppt(null,{start:s})}
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
-  if(t.id==='plansbtn')return openPlansSheet();
+  if(t.id==='plansbtn'&&isAdmin())return openPlansSheet();
   if(t.id==='arctog'){S.arcOpen=!S.arcOpen;return drawPlanList()}
   if(ds.pm)return choosePat(ds.pm);
   if(ds.popen){closeSheet();return openPat(ds.popen)}
