@@ -517,7 +517,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   openSheet(`<div class="shh"><h2>${isNew?'Новая запись':'Запись'}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
   <label class="f"><span>Пациент: найти по имени или телефону</span><input id="fq" autocomplete="off" placeholder="Начните вводить…" value="${form.patientId?'':''}"></label><div class="pm" id="fm"></div>
   <div id="fsel" class="muted" style="margin-top:6px"></div>
-  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div>
+  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div><div id="fsug"></div>
   <div class="row"><label class="f"><span>Врач</span><select id="fdoc">${docs().map(d=>`<option value="${esc(d.id)}"${d.id===form.doctor?' selected':''}>${esc(d.name)}${d.role?' · '+esc(d.role):''}</option>`).join('')}</select></label><label class="f"><span>Дата</span><input id="fdate" type="date" value="${form.date}"></label></div>
   <div class="row"><label class="f"><span>Время</span><select id="fstart">${to}</select></label><label class="f"><span>Длительность</span><select id="fdur">${dd.map(x=>`<option value="${x}"${x===form.dur?' selected':''}>${x<60?x+' мин':Math.floor(x/60)+' ч'+(x%60?' '+x%60+' мин':'')}</option>`).join('')}</select></label></div>
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
@@ -530,7 +530,7 @@ function drawPlanSel(){const w=$('#fplanw');if(!w||!form)return;const pl=form.pa
   if(!pl.length){w.innerHTML='';return}if(form.planId===undefined)form.planId=pl[0].id;
   w.innerHTML=`<label class="f"><span>Оплата по плану лечения</span><select id="fplan">${pl.map((x,i)=>`<option value="${esc(x.id)}"${x.id===form.planId?' selected':''}>${esc(x.name||('План '+(i+1)))}${i===0?' (основной)':''} · ${eur(x.total)}</option>`).join('')}<option value=""${form.planId===''?' selected':''}>Без плана</option></select></label>`}
 function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.'}
-function choosePat(id){const p=S.pats[id];if(!p)return;form.patientId=id;$('#fname').value=p.name||'';$('#fphone').value=p.phone||'';$('#fq').value='';$('#fm').innerHTML='';
+function choosePat(id){const p=S.pats[id];if(!p)return;if($('#fsug'))$('#fsug').innerHTML='';form.patientId=id;$('#fname').value=p.name||'';$('#fphone').value=p.phone||'';$('#fq').value='';$('#fm').innerHTML='';
   if(p.label&&!form.labelTouched){form.label=p.label;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===p.label))}form.planId=undefined;showSel();drawPlanSel()}
 async function saveAppt(){if(!ready())return;const st=S.set;
   let name=$('#fname').value.trim(),phone=$('#fphone').value.trim();if(!name){toast('Введите имя пациента');$('#fname').focus();return}
@@ -566,12 +566,18 @@ function similarPats(name,phone,except){const n=normN(name),ns=n.split(' ').sort
     const samePh=ph.length>=7&&pp===ph,nameD=Math.min(lev(n,pn,mx),lev(ns,pn.split(' ').sort().join(' '),mx));
     if(nameD<=mx||(samePh&&lev(n,pn,4)<=4))out.push([nameD+(samePh?0:1),p])}
   return out.sort((a,b)=>a[0]-b[0]).slice(0,4).map(x=>x[1])}
+function liveMatch(name,phone,n){const q=normN(name).split(' ').filter(Boolean),dg=String(phone||'').replace(/\D/g,''),useN=q.join('').length>=2,useP=dg.length>=3;if(!useN&&!useP)return[];
+  const out=[];for(const p of Object.values(S.pats)){if(!p||!p.id)continue;const pw=normN(p.name).split(' ');
+    const nm=useN&&q.every(w=>pw.some(x=>x.startsWith(w))),ph=useP&&String(p.phone||'').replace(/\D/g,'').includes(dg);
+    if(nm||ph)out.push([(useN&&!nm)||(useP&&!ph)?1:0,p])}
+  return out.sort((a,b)=>a[0]-b[0]||String(a[1].name).localeCompare(String(b[1].name),'ru')).slice(0,n).map(x=>x[1])}
+const sugHTML=(list,attr)=>list.length?`<p class="muted" style="margin:8px 0 0;font-size:13px">Уже есть в базе, нажмите, чтобы выбрать:</p><div class="pm">${list.map(p=>`<button ${attr}="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.phone||'')}</small></button>`).join('')}</div>`:'';
 function dupAsk(list,useLabel){const l=S.set.labels;return dlg(`<p style="font-weight:700;margin:6px 0 2px">Такой или похожий пациент уже есть</p><p class="muted" style="margin:0 0 8px">Проверьте, не тот же ли это человек.</p>
   ${list.map(p=>{const lb=byId(l,p.label);return`<button class="pi" data-dlg="${esc(p.id)}"><span class="av" style="background:${lb?col(lb.color):'#d3d8dd'}">${esc(ini(p.name))}</span><div><b>${esc(p.name)}</b><small>${esc(p.phone||'без телефона')}</small></div><span style="color:var(--acc);font-weight:700;font-size:14px">${useLabel}</span></button>`}).join('')}
   <div class="acts"><button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="new">Всё равно создать нового</button></div>`)}
 function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',note:''};if(!p)return;const isNew=!id;
   openSheet(`<div class="shh"><h2>${isNew?'Новый пациент':esc(p.name)}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
-  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="pname" value="${esc(p.name)}"></label><label class="f"><span>Телефон</span><input id="pphone" type="tel" value="${esc(p.phone||'')}" placeholder="+371 2…"></label></div>
+  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="pname" value="${esc(p.name)}"></label><label class="f"><span>Телефон</span><input id="pphone" type="tel" value="${esc(p.phone||'')}" placeholder="+371 2…"></label></div>${isNew?'<div id="psug"></div>':''}
   ${p.phone?`<p class="muted" style="margin:6px 0 0">Позвонить: <a href="tel:${esc(String(p.phone).replace(/[^\d+]/g,''))}" style="color:var(--acc)">${esc(p.phone)}</a></p>`:''}
   <label class="f"><span>Метка</span></label><div class="chips" id="plb"><button class="chip${!p.label?' on':''}" data-v="">Без метки</button>${S.set.labels.map(s=>`<button class="chip${s.id===p.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Заметка о пациенте</span><textarea id="pnote">${esc(p.note||'')}</textarea></label>
@@ -620,6 +626,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(ds.pm)return choosePat(ds.pm);
+  if(ds.popen){closeSheet();return openPat(ds.popen)}
   if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));return}
@@ -673,7 +680,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
 });
 document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='pq'){S.q=t.value;return renderPatients()}
-  if(t.id==='fq'){const r=match(t.value,6);$('#fm').innerHTML=t.value.trim()?r.map(p=>`<button data-pm="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.phone||'')}</small></button>`).join('')||'<button disabled>Не найден. Заполните имя и телефон ниже.</button>':'';if(!r.length&&t.value.trim()&&!form.patientId&&!/\d{3}/.test(t.value))$('#fname').value=t.value;if(!r.length&&/\d{3}/.test(t.value)&&!form.patientId)$('#fphone').value=t.value;return}
+  if((t.id==='fname'||t.id==='fphone')&&form&&$('#fsug')){$('#fsug').innerHTML=form.patientId?'':sugHTML(liveMatch($('#fname').value,$('#fphone').value,6),'data-pm');return}
+  if((t.id==='pname'||t.id==='pphone')&&$('#psug')){$('#psug').innerHTML=sugHTML(liveMatch($('#pname').value,$('#pphone').value,6),'data-popen');return}
+  if(t.id==='fq'){const v=t.value,r=liveMatch(v.replace(/[\d+()\-]/g,' '),v,6);$('#fm').innerHTML=t.value.trim()?r.map(p=>`<button data-pm="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.phone||'')}</small></button>`).join('')||'<button disabled>Не найден. Заполните имя и телефон ниже.</button>':'';if(!r.length&&t.value.trim()&&!form.patientId&&!/\d{3}/.test(t.value))$('#fname').value=t.value;if(!r.length&&/\d{3}/.test(t.value)&&!form.patientId)$('#fphone').value=t.value;return}
   if(t.dataset.k)return setDraft(t.dataset.k,t.value);
 });
 document.addEventListener('change',async e=>{const t=e.target;
