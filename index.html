@@ -47,7 +47,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 #note:empty{display:none}
 #main{flex:1;overflow:auto;position:relative;overscroll-behavior:contain}
 .grid{display:grid;grid-template-columns:48px repeat(var(--n),minmax(140px,1fr));min-width:100%}
-.dh{position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 4px 10px;text-align:center;border-bottom:1px solid var(--line2);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px}
+.dh{cursor:pointer;position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 4px 10px;text-align:center;border-bottom:1px solid var(--line2);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px}
 .dh b{font-weight:700;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .corner{position:sticky;top:0;left:0;z-index:4;background:var(--bg);border-bottom:1px solid var(--line2)}
 .av{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:13px;color:#1b2329;flex:none}
@@ -199,9 +199,10 @@ const DEF={doctors:[],statuses:[{id:'wait',name:'Ожидается',color:'#8a9
 const ls={get(k,d){try{const v=localStorage.getItem('zj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('zj_'+k,JSON.stringify(v))}catch(e){}}};
 const dates=x=>Array.isArray(x)?[...new Set(x.filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))].sort():[];
 const normH=(h,st,en)=>Array.isArray(h)&&h.length===7?h.map(x=>Array.isArray(x)&&x.length===2&&+x[1]>+x[0]?[+x[0],+x[1]]:null):Array(7).fill(0).map(()=>[st,en]);
+const normEx=e=>{const o={};if(e&&typeof e==='object'){const lim=addDays(today(),-60);for(const k in e){const v=e[k];if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&k>=lim&&Array.isArray(v)&&+v[1]>+v[0])o[k]=[+v[0],+v[1]]}}return o};
 const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color)})):null;
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
-  const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off)})):[];
+  const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off),ex:normEx(o.ex)})):[];
   return{doctors,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed)}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
 const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
@@ -330,7 +331,7 @@ function shareInvite(email){const t=inviteText(email);
 const docs=()=>S.set.doctors;
 const rowH=s=>s===60?66:s===30?44:22;
 const wdI=k=>(pk(k).getDay()+6)%7;
-const docHours=(d,k)=>{if(S.set.closed.includes(k)||(d.off||[]).includes(k))return null;return d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end]};
+const docHours=(d,k)=>{if(S.set.closed.includes(k)||(d.off||[]).includes(k))return null;if(d.ex&&d.ex[k])return d.ex[k];return d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end]};
 const capacity=k=>visDocs().reduce((t,d)=>{const h=docHours(d,k);return t+(h?Math.max(0,Math.min(h[1],S.set.end)-Math.max(h[0],S.set.start)):0)},0);
 const WDS=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
 function sched(d){const parts=[];let i=0;while(i<7){const h=d.hours[i];if(!h){i++;continue}let j=i;while(j+1<7&&d.hours[j+1]&&d.hours[j+1][0]===h[0]&&d.hours[j+1][1]===h[1])j++;parts.push((j>i?WDS[i]+'–'+WDS[j]:WDS[i])+' '+hm(h[0])+'–'+hm(h[1]));i=j+1}return parts.join(', ')||'нет рабочих дней'}
@@ -373,7 +374,7 @@ function renderJournal(){
   times=`<span class="h" style="top:8px">${hm(st.start)}</span>`+times;
   const nowM=new Date().getHours()*60+new Date().getMinutes(),showNow=S.date===today()&&nowM>st.start&&nowM<st.end;
   let h=`<div class="grid" style="--n:${ds.length}"><div class="corner"></div>`;
-  ds.forEach(d=>h+=`<div class="dh"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><b>${esc(d.name)}</b>${d.role?`<small>${esc(d.role)}</small>`:''}</div>`);
+  ds.forEach(d=>h+=`<div class="dh" data-dhd="${esc(d.id)}" title="Часы работы в этот день"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><b>${esc(d.name)}</b>${d.role?`<small>${esc(d.role)}</small>`:''}</div>`);
   h+=`<div class="times" style="height:${tot}px;position:sticky">${times}</div>`;
   ds.forEach(d=>{const mine=layout(list.filter(a=>a.doctor===d.id));
     const wh=docHours(d,S.date);let offH='';
@@ -490,8 +491,20 @@ function renderSide(){const w=$('#wrap'),el=$('#side');const on=S.view==='journa
   put('<p class="muted">Загрузка…</p>');
   loadMonth(m).then(d=>{S.sideCache[m]=d;if(S.sideM===m)renderSide()}).catch(()=>{if(S.sideM===m)put('<p class="muted">Не удалось загрузить месяц</p>')})}
 addEventListener('resize',()=>{if(S.view==='journal'&&wideOK()!==$('#wrap').classList.contains('wide')){S.scrolled=null;render()}});
+async function dayHours(id){const d=byId(docs(),id);if(!d)return;if(!isAdmin())return toast('Часы работы меняет администратор');
+  const k=S.date,dt=pk(k),cur=docHours(d,k),base=d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end],h=cur||base||[S.set.start,S.set.end];
+  let o1='',o2='';for(let t=300;t<=1410;t+=15){o1+=`<option value="${t}"${t===h[0]?' selected':''}>${hm(t)}</option>`;o2+=`<option value="${t}"${t===h[1]?' selected':''}>${hm(t)}</option>`}
+  const spec=(d.ex&&d.ex[k])||(d.off||[]).includes(k);
+  const r=await dlg(`<p style="font-weight:700;margin:6px 0 2px">${esc(d.name)}</p><p class="muted" style="margin:0">${dt.getDate()} ${MONG[dt.getMonth()]}, только этот день. Обычно: ${base?hm(base[0])+'–'+hm(base[1]):'выходной'}.</p>
+   <div class="row"><label class="f"><span>С</span><select id="dhs">${o1}</select></label><label class="f"><span>До</span><select id="dhe">${o2}</select></label></div>
+   <div class="acts" style="flex-wrap:wrap"><button class="btn ghost" data-dlg="off">Выходной в этот день</button>${spec?'<button class="btn ghost" data-dlg="reset">Как обычно</button>':''}<button class="btn" data-dlg="save">Сохранить</button></div><button class="btn ghost" data-dlg="0" style="width:100%;margin-top:8px">Отмена</button>`);
+  if(!r)return;const s0=+$('#dhs').value,e0=+$('#dhe').value;
+  if(r==='save'&&!(e0>s0))return toast('Конец должен быть позже начала');
+  try{await saveSetWith(s=>{const x=byId(s.doctors,id);if(!x)return;x.ex=x.ex||{};x.off=(x.off||[]).filter(z=>z!==k);delete x.ex[k];
+      if(r==='off')x.off.push(k);else if(r==='save'&&!(base&&base[0]===s0&&base[1]===e0))x.ex[k]=[s0,e0]});
+    render();toast(r==='off'?'Отмечен выходной':r==='reset'?'Часы как обычно':'Часы на этот день сохранены')}catch(er){fail(er)}}
 function openDocPick(){const sel=new Set(S.sel.length?S.sel:docs().map(d=>d.id));
-  openSheet(`<div class="shh"><h2>Какие врачи видны</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><div class="chips" id="dp" style="margin:10px 0">${docs().map(d=>`<button class="chip${sel.has(d.id)?' on':''}" data-dp="${esc(d.id)}"><i style="background:${col(d.color)}"></i>${esc(d.name)}${d.role?` <small class="muted">${esc(d.role)}</small>`:''}</button>`).join('')}</div><div class="acts"><button class="btn ghost" id="dpall">Все</button><button class="btn" id="dpok">Применить</button></div>`)}
+  openSheet(`<div class="shh"><h2>Какие врачи видны</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><div class="chips" id="dp" style="margin:10px 0">${docs().map(d=>`<button class="chip${sel.has(d.id)?' on':''}" data-dp="${esc(d.id)}"><i style="background:${col(d.color)}"></i>${esc(d.name)}${d.role?` <small class="muted">${esc(d.role)}</small>`:''}</button>`).join('')}</div><div class="acts"><button class="btn ghost" id="dpall">Все</button><button class="btn" id="dpok">Применить</button></div>${isAdmin()?`<div class="sec">Часы работы на ${pk(S.date).getDate()} ${MONG[pk(S.date).getMonth()]}</div><p class="muted" style="margin:-4px 0 6px">Нажмите на врача, чтобы изменить часы только на этот день или отметить выходной.</p>${docs().map(d=>{const h=docHours(d,S.date);return`<button class="pi" data-dhday="${esc(d.id)}" style="min-height:48px"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><div><b>${esc(d.name)}</b><small>${h?hm(h[0])+'–'+hm(h[1]):'не работает'}${d.ex&&d.ex[S.date]?' · изменено':''}</small></div><span class="muted">›</span></button>`}).join('')}`:''}`)}
 
 let ed=null;
 function offCal(){const[y,mo]=ed.m.split('-').map(Number),first=new Date(y,mo-1,1),off=(first.getDay()+6)%7,n=new Date(y,mo,0).getDate(),td=today(),set=new Set(ed.off);
@@ -615,7 +628,7 @@ async function editPlan(id){const pid=$('#shc').dataset.pid;const x=id?S.plans[i
   catch(er){/plans/.test(er.message||'')?toast('Для планов нужно выполнить SQL из инструкции'):fail(er)}}
 
 /* ---------- events ---------- */
-document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-id],.col,.ov');if(!t)return;const ds=t.dataset;
+document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-id],[data-dhd],.col,.ov');if(!t)return;const ds=t.dataset;
   if(t.id==='sheet'&&e.target===t)return closeSheet();
   if(t.id==='dlg'&&e.target===t)return dlg.res&&dlg.res(null);
   if(ds.dlg!==undefined)return dlg.res(ds.dlg==='0'?null:ds.dlg);
@@ -640,6 +653,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(t.id==='plansbtn'&&isAdmin())return openPlansSheet();
   if(t.id==='arctog'){S.arcOpen=!S.arcOpen;return drawPlanList()}
+  if(ds.dhd)return dayHours(ds.dhd);
+  if(ds.dhday){closeSheet();return dayHours(ds.dhday)}
   if(ds.pm)return choosePat(ds.pm);
   if(ds.popen){closeSheet();return openPat(ds.popen)}
   if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
