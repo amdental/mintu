@@ -59,8 +59,8 @@ where k.clinic_id = x.clinic_id and k.id = x.keep_id
   and (x.notes is not null or (k.label = '' and x.label is not null));
 
 -- заметки не дублируем, если у дубля была та же заметка
-update public.patients k set note = (
-  select string_agg(distinct l, E'\n') from unnest(string_to_array(k.note, E'\n')) l where l <> '')
+update public.patients k set note = coalesce((
+  select string_agg(distinct l, E'\n') from unnest(string_to_array(k.note, E'\n')) l where l <> ''), '')
 from (select distinct clinic_id, keep_id from _m) x
 where k.clinic_id = x.clinic_id and k.id = x.keep_id;
 
