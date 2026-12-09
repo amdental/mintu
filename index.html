@@ -61,6 +61,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .ah{color:#fff;font-weight:700;font-size:12.5px;padding:2px 8px;display:flex;justify-content:space-between;gap:6px;white-space:nowrap;flex:none}
 .ah span{overflow:hidden;text-overflow:ellipsis;font-weight:600;opacity:.95}
 .ab{flex:1;padding:3px 8px;color:#1b2329;font-size:13px;line-height:1.3;overflow:hidden}
+.ab{position:relative}.ab.hs{padding-right:40px}.ab .svc{position:absolute;right:5px;top:50%;transform:translateY(-50%);height:calc(100% - 4px);max-height:34px;min-height:16px;aspect-ratio:1;width:auto;border-radius:50%;background:rgb(255 255 255/.85);display:grid!important;place-items:center}.ab .svc svg{width:72%;height:72%}.svch svg{width:18px;height:18px;margin-left:-4px}
 .ab b,.ab span{display:block}.ab b{font-weight:700}.ab i{display:block;font-style:normal;opacity:.75;margin-top:3px}
 .off{position:absolute;left:0;right:0;pointer-events:none;background:repeating-linear-gradient(135deg,light-dark(#eef2f5,#1a2328) 0 6px,transparent 6px 12px);border-bottom:1px solid var(--line2)}
 .off span{position:sticky;top:110px;display:block;text-align:center;font-size:13px;color:var(--mute);padding-top:10px;font-weight:600}
@@ -130,6 +131,7 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 .sec{margin:22px 0 8px;font-size:17px;font-weight:800}
 .srow{display:flex;gap:8px;align-items:center;margin-bottom:8px}
 .sw{width:44px;height:44px;border-radius:12px;flex:none;border:1px solid rgb(0 0 0/.08)}
+.svsw{background:var(--bg2)!important;display:grid;place-items:center}.svsw svg{width:26px;height:26px}.pal .svpick{background:var(--bg2);display:grid;place-items:center}.svpick svg{width:60%;height:60%}
 .del{width:44px;height:44px;flex:none;color:var(--mute);font-size:22px}
 .pal{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0}.pal button{aspect-ratio:1;border-radius:12px}
 .hist{margin-top:8px}.hist button{display:flex;gap:10px;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--line);align-items:center;font-size:14px;min-height:44px}
@@ -195,6 +197,20 @@ const WD=['пн','вт','ср','чт','пт','сб','вс'];
 const PAL=['#b9c6ff','#ffd59e','#a8ead6','#c98bd6','#f2a7c3','#ffd27a','#a6dcb8','#9cc9f0','#b8b6f5','#f6a57a','#d3d8dd','#7fcbc2','#e8a0a0','#2fa866','#e0574f','#3d7fe0','#8a94a6','#e39b1f','#8b5cf6','#0d7f8a','#c2410c'];
 const LOGO='<svg viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="14" fill="#0f8f78"/><circle cx="24" cy="24" r="13" fill="none" stroke="#fff" stroke-opacity=".3" stroke-width="4"/><circle cx="24" cy="24" r="13" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="61.3 81.7" transform="rotate(-90 24 24)"/><path d="M24 24V15.5" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="24" r="2.6" fill="#fff"/><circle cx="11" cy="24" r="3.4" fill="#ff7a59"/></svg>';
 const DUR=[...new Set([...Array(18)].map((_,i)=>(i+1)*10).concat([...Array(12)].map((_,i)=>(i+1)*15),[210,240,270,300,360]))].sort((x,y)=>x-y);
+const TOOTH='M8 3.5c-2.4 0-4 1.8-4 4.3 0 2.6 1.3 4.1 1.8 6.4.5 2.4.8 6.3 2.3 6.3 1.4 0 1.6-4.6 3.9-4.6s2.5 4.6 3.9 4.6c1.5 0 1.8-3.9 2.3-6.3.5-2.3 1.8-3.8 1.8-6.4 0-2.5-1.6-4.3-4-4.3-1.7 0-2.4.9-4 .9s-2.3-.9-4-.9z';
+const SVC_IC={
+ consult:'<path d="M4 5.5h16v10H10l-4.5 3.5v-3.5H4z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01" stroke-width="2.6"/>',
+ extract:`<path d="${TOOTH}" transform="translate(0 2) scale(.9)"/><path d="M12 1v5M9.5 3.5 12 1l2.5 2.5"/>`,
+ treat:`<path d="${TOOTH}"/><circle cx="14.5" cy="8.5" r="1.8"/>`,
+ implant:'<path d="M6.5 3.5h11c0 2.5-1.5 4-5.5 4s-5.5-1.5-5.5-4z"/><path d="M9 9.5h6l-1 11h-4z"/><path d="M8.5 12.5l7-1M9 16l6-1M9.5 19.5l5-1"/>',
+ canal:`<path d="${TOOTH}"/><path d="M10 9.5v6.5M14 9.5v6.5"/>`,
+ hygiene:'<path d="M3.5 20.5 14 10"/><path d="M13 7.5l3.5 3.5 4-4L17 3.5z"/><path d="M15 5.5l1-1M16.5 7l1-1M18 8.5l1-1"/>',
+ crown:'<path d="M4 8l3.5 3 4.5-6 4.5 6L20 8l-1.5 10h-13z"/><path d="M6 21h12"/>',
+ xray:'<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9 8.5c-1 0-1.8.8-1.8 2 0 1.3.7 2 .9 3.2.2 1.1.4 2.8 1.1 2.8s.8-2 1.8-2 1.1 2 1.8 2 .9-1.7 1.1-2.8c.2-1.2.9-1.9.9-3.2 0-1.2-.8-2-1.8-2-.8 0-1.2.4-2 .4s-1.2-.4-2-.4z"/>',
+ tooth:`<path d="${TOOTH}"/>`,
+ brace:`<path d="${TOOTH}" transform="translate(2 2) scale(.82)"/><path d="M2 12h20"/><rect x="9.5" y="10" width="5" height="4" rx="1"/>`};
+const svcIcon=(k,c)=>`<svg viewBox="0 0 24 24" fill="none" stroke="${c||'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SVC_IC[k]||SVC_IC.tooth}</svg>`;
+const DEF_SVC=[{id:'consult',name:'Консультация',color:'#6c7ee8',icon:'consult'},{id:'extract',name:'Удаление',color:'#e0574f',icon:'extract'},{id:'treat',name:'Лечение',color:'#18a77d',icon:'treat'},{id:'implant',name:'Имплантация',color:'#0f8f78',icon:'implant'},{id:'canal',name:'Каналы',color:'#f2994a',icon:'canal'},{id:'hygiene',name:'Гигиена',color:'#2bb3d1',icon:'hygiene'},{id:'prosth',name:'Протезирование',color:'#a06cd5',icon:'crown'}];
 const DEF={doctors:[],statuses:[{id:'wait',name:'Ожидается',color:'#8a94a6'},{id:'conf',name:'Подтвердил',color:'#3d7fe0'},{id:'came',name:'Пришёл',color:'#18a77d'},{id:'no',name:'Не пришёл',color:'#e0574f'}],labels:[{id:'adult',name:'Взрослый',color:'#b9c6ff'},{id:'child',name:'Ребёнок',color:'#ffd59e'},{id:'teen',name:'Подросток',color:'#a6dcb8'}],start:480,end:1200,step:15};
 const ls={get(k,d){try{const v=localStorage.getItem('zj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('zj_'+k,JSON.stringify(v))}catch(e){}}};
 const dates=x=>Array.isArray(x)?[...new Set(x.filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))].sort():[];
@@ -203,7 +219,8 @@ const normEx=e=>{const o={};if(e&&typeof e==='object'){const lim=addDays(today()
 const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color)})):null;
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
   const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off),ex:normEx(o.ex)})):[];
-  return{doctors,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed)}};
+  const services=Array.isArray(s.services)?s.services.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color),icon:SVC_IC[o.icon]?o.icon:'tooth'})):DEF_SVC.map(o=>({...o}));
+  return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed)}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
 const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
 let draft=null;
@@ -214,8 +231,8 @@ let sb=null,chan=null,hiddenAt=0;
 const A={user:null,list:[],cid:null,role:null,name:''};
 const isAdmin=()=>A.role==='admin';
 const ok=({data,error})=>{if(error)throw error;return data};
-const toA=r=>({id:r.id,date:r.day,doctor:r.doctor,start:r.start_min,dur:r.dur,status:r.status,label:r.label,comment:r.comment,name:r.name,phone:r.phone,patientId:r.patient_id,paid:r.paid==null?null:+r.paid,payMethod:r.pay_method||'',planId:r.plan_id||'',created:Date.parse(r.created_at)||0,updated:Date.parse(r.updated_at)||0});
-const fromA=a=>({clinic_id:A.cid,id:a.id,day:a.date,doctor:a.doctor||'',start_min:+a.start,dur:+a.dur||15,status:a.status||'',label:a.label||'',comment:a.comment||'',name:a.name||'',phone:a.phone||'',patient_id:a.patientId||'',deleted:false,...('paid' in a?{paid:a.paid,pay_method:a.payMethod||''}:{}),...('planId' in a?{plan_id:a.planId||''}:{})});
+const toA=r=>({id:r.id,date:r.day,doctor:r.doctor,start:r.start_min,dur:r.dur,status:r.status,label:r.label,comment:r.comment,name:r.name,phone:r.phone,patientId:r.patient_id,paid:r.paid==null?null:+r.paid,payMethod:r.pay_method||'',planId:r.plan_id||'',...('service' in r?{service:r.service||''}:{}),created:Date.parse(r.created_at)||0,updated:Date.parse(r.updated_at)||0});
+const fromA=a=>({clinic_id:A.cid,id:a.id,day:a.date,doctor:a.doctor||'',start_min:+a.start,dur:+a.dur||15,status:a.status||'',label:a.label||'',comment:a.comment||'',name:a.name||'',phone:a.phone||'',patient_id:a.patientId||'',deleted:false,...('paid' in a?{paid:a.paid,pay_method:a.payMethod||''}:{}),...('planId' in a?{plan_id:a.planId||''}:{}),...('service' in a?{service:a.service||''}:{})});
 const toP=r=>({id:r.id,name:r.name||'',phone:r.phone||'',label:r.label||'',note:r.note||''});
 const monthRange=m=>{const[y,mo]=m.split('-').map(Number);return[m+'-01',m+'-'+pad(new Date(y,mo,0).getDate())]};
 async function fetchAll(q){let out=[],from=0;for(;;){const d=ok(await q().range(from,from+999));out=out.concat(d);if(d.length<1000)return out;from+=1000}}
@@ -381,8 +398,8 @@ function renderJournal(){
     if(!wh)offH=`<div class="off" style="top:0;height:${tot}px"><span>${S.set.closed.includes(S.date)?'Клиника закрыта':'Выходной'}</span></div>`;
     else{if(wh[0]>st.start)offH+=`<div class="off" style="top:0;height:${px(Math.min(wh[0],st.end))}px"></div>`;if(wh[1]<st.end)offH+=`<div class="off" style="top:${px(Math.max(wh[1],st.start))}px;height:${tot-px(Math.max(wh[1],st.start))}px"></div>`}
     h+=`<div class="col" data-doc="${esc(d.id)}" style="height:${tot}px">${offH}${hrs}${showNow?`<div class="now" style="top:${px(nowM)}px"></div>`:''}`;
-    mine.forEach(a=>{const s=byId(st.statuses,a.status)||st.statuses[0]||{color:'#8a94a6',name:''},l=byId(st.labels,a.label),ph=pPhone(a);
-      h+=`<div class="ap" data-id="${esc(a.id)}" style="top:${px(a.start)}px;height:${Math.max(H,a.dur/st.step*H)}px;left:${a._l/a._n*100}%;width:${100/a._n}%"><div><div class="ah" style="background:${col(s.color)}">${hm(a.start)}–${hm(a.start+a.dur)}<span>${esc(s.name)}</span></div><div class="ab" style="background:${l?col(l.color):'#e3e8ec'}"><b>${esc(pName(a))}</b>${ph?`<span>${esc(ph)}</span>`:''}${a.comment?`<i>${esc(a.comment)}</i>`:''}</div></div></div>`});
+    mine.forEach(a=>{const s=byId(st.statuses,a.status)||st.statuses[0]||{color:'#8a94a6',name:''},l=byId(st.labels,a.label),sv=a.service&&byId(st.services||[],a.service),ph=pPhone(a);
+      h+=`<div class="ap" data-id="${esc(a.id)}" style="top:${px(a.start)}px;height:${Math.max(H,a.dur/st.step*H)}px;left:${a._l/a._n*100}%;width:${100/a._n}%"><div><div class="ah" style="background:${col(s.color)}">${hm(a.start)}–${hm(a.start+a.dur)}<span>${esc(s.name)}</span></div><div class="ab${sv?' hs':''}" style="background:${l?col(l.color):'#e3e8ec'}">${sv?`<span class="svc" title="${esc(sv.name)}">${svcIcon(sv.icon,col(sv.color))}</span>`:''}<b>${esc(pName(a))}</b>${ph?`<span>${esc(ph)}</span>`:''}${a.comment?`<i>${esc(a.comment)}</i>`:''}</div></div></div>`});
     h+='</div>'});
   m.innerHTML=h+'</div>';
   if(S.scrolled!==S.date){S.scrolled=S.date;const first=list.length?Math.min(...list.map(a=>a.start)):st.start;const target=showNow?nowM-60:first-15;m.scrollTop=Math.max(0,px(target))}
@@ -443,7 +460,7 @@ function drawMoney(){const el=$('#mres');if(!el||!S.mrows)return;const rows=S.mr
 /* ---------- settings ---------- */
 function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));const m=$('#main');const st=draft;
   const opts=(from,to,v)=>{let o='';for(let t=from;t<=to;t+=30)o+=`<option value="${t}"${t===v?' selected':''}>${hm(t)}</option>`;return o};
-  const grp=(key,title,hint,ph)=>`<div class="sec">${title}</div><p class="muted" style="margin:-4px 0 10px">${hint}</p>`+st[key].map((x,i)=>`<div class="srow"><button class="sw" style="background:${col(x.color)}" data-color="${key}.${i}" aria-label="Цвет"></button><input value="${esc(x.name)}" data-k="${key}.${i}" placeholder="${ph}"><button class="del" data-rm="${key}.${i}" aria-label="Удалить">×</button></div>`).join('')+`<button class="btn ghost" data-add="${key}">+ Добавить</button>`;
+  const grp=(key,title,hint,ph)=>`<div class="sec">${title}</div><p class="muted" style="margin:-4px 0 10px">${hint}</p>`+st[key].map((x,i)=>`<div class="srow"><button class="sw" style="background:${col(x.color)}" data-color="${key}.${i}" aria-label="Цвет"></button>${key==='services'?`<button class="sw svsw" data-icon="${i}" aria-label="Значок">${svcIcon(x.icon,col(x.color))}</button>`:''}<input value="${esc(x.name)}" data-k="${key}.${i}" placeholder="${ph}"><button class="del" data-rm="${key}.${i}" aria-label="Удалить">×</button></div>`).join('')+`<button class="btn ghost" data-add="${key}">+ Добавить</button>`;
   const dl=S.set.doctors.map(d=>`<button class="pi" data-doced="${esc(d.id)}"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><div><b>${esc(d.name)}</b><small>${esc(d.role||'без специальности')} · ${esc(sched(d))}${d.off.filter(x=>x>=today()).length?' · выходных: '+d.off.filter(x=>x>=today()).length:''}</small></div><span class="muted">›</span></button>`).join('');
   const cf=S.set.closed.filter(x=>x>=today());
   const adm=isAdmin(),R=adm?'Администратор':'Сотрудник';
@@ -456,6 +473,7 @@ function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));cons
   m.innerHTML=`<div class="list"><div class="sec">Врачи и гигиенисты</div><p class="muted" style="margin:-4px 0 6px">Нажмите на сотрудника, чтобы изменить специальность, часы работы и нерабочие дни.</p>${dl||'<p class="muted">Пока никого нет.</p>'}<div class="acts" style="margin-top:10px"><button class="btn ghost" data-doced="">+ Добавить сотрудника</button></div>
   <div class="sec">Выходные дни клиники</div><p class="muted" style="margin:-4px 0 10px">Праздники и дни, когда клиника закрыта для всех. ${cf.length?'Впереди отмечено: '+cf.length+'.':'Пока не отмечено.'}</p><button class="btn ghost" id="closedbtn">Отметить в календаре</button>
   ${grp('statuses','Статусы визита','Цвет полоски со временем на карточке. Первый ставится новой записи.','Название статуса')}
+  ${grp('services','Что делаем (процедуры)','Выбирается в записи, значок виден на карточке в журнале. Нажмите на значок, чтобы сменить картинку.','Название процедуры')}
   ${grp('labels','Метки пациента','Цвет самой карточки, например взрослый или ребёнок.','Название метки')}
   <div class="sec">Часы журнала</div><p class="muted" style="margin:-4px 0 0">С какого и до какого времени показывать журнал. Часы каждого врача задаются в его карточке.</p><div class="row"><label class="f"><span>Начало</span><select data-n="start">${opts(300,840,st.start)}</select></label><label class="f"><span>Конец</span><select data-n="end">${opts(720,1410,st.end)}</select></label><label class="f"><span>Шаг журнала</span><select data-n="step"><option value="10"${st.step===10?' selected':''}>10 минут</option><option value="15"${st.step===15?' selected':''}>15 минут</option><option value="30"${st.step===30?' selected':''}>30 минут</option><option value="60"${st.step===60?' selected':''}>1 час</option></select></label></div>
   <div class="acts"><button class="btn" id="saveset">Сохранить настройки</button><button class="btn ghost" id="resetset">Отменить</button></div>
@@ -546,6 +564,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div><div id="fsug"></div>
   <div class="row"><label class="f"><span>Врач</span><select id="fdoc">${docs().map(d=>`<option value="${esc(d.id)}"${d.id===form.doctor?' selected':''}>${esc(d.name)}${d.role?' · '+esc(d.role):''}</option>`).join('')}</select></label><label class="f"><span>Дата</span><input id="fdate" type="date" value="${form.date}"></label></div>
   <div class="row"><label class="f"><span>Время</span><select id="fstart">${to}</select></label><label class="f"><span>Длительность</span><select id="fdur">${dd.map(x=>`<option value="${x}"${x===form.dur?' selected':''}>${x<60?x+' мин':Math.floor(x/60)+' ч'+(x%60?' '+x%60+' мин':'')}</option>`).join('')}</select></label></div>
+  <label class="f"><span>Что делаем</span></label><div class="chips" id="fsv"><button class="chip${!form.service?' on':''}" data-v="">Не указано</button>${(st.services||[]).map(x=>`<button class="chip svch${x.id===form.service?' on':''}" data-v="${esc(x.id)}">${svcIcon(x.icon,col(x.color))}${esc(x.name)}</button>`).join('')}</div>
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Комментарий к визиту</span><textarea id="fcom">${esc(form.comment)}</textarea></label>
@@ -563,6 +582,7 @@ async function saveAppt(){if(!ready())return;const st=S.set;
   if(!form.patientId){const sim=similarPats(name,phone);if(sim.length){const r=await dupAsk(sim,'Записать его');if(!r)return;
     if(r!=='new'){const p=S.pats[r];if(!p)return;choosePat(r);name=p.name;phone=p.phone||''}}}
   const a={id:form.id,date:$('#fdate').value||S.date,doctor:$('#fdoc').value,start:+$('#fstart').value,dur:+$('#fdur').value,status:form.status||'',label:form.label||'',comment:$('#fcom').value.trim(),name,phone,patientId:form.patientId||'',created:form.created||Date.now(),updated:Date.now()};
+  if(form.service||'service' in form)a.service=form.service||'';
   if(!/^\d{4}-\d{2}-\d{2}$/.test(a.date)){toast('Проверьте дату');return}
   const pv=$('#fpaid')?$('#fpaid').value.trim().replace(/\s/g,'').replace(',','.'):'';
   if(pv!==''&&!/^\d+(\.\d{1,2})?$/.test(pv)){toast('Сумма: только цифры, например 45 или 45,50');$('#fpaid').focus();return}
@@ -579,7 +599,7 @@ async function saveAppt(){if(!ready())return;const st=S.set;
     else{const p=S.pats[a.patientId];if(p&&(p.name!==name||(p.phone||'')!==phone))await api.putPat({...p,name,phone})}
     await api.putAppt(a);
     closeSheet();if(a.date!==S.date){setDate(a.date);toast('Запись перенесена')}else toast('Запись сохранена')}
-  catch(e){fail(e);btn.disabled=false;btn.textContent='Сохранить'}}
+  catch(e){if(/service/.test(e&&e.message||''))toast('В базе ещё нет поля «Что делаем». Выполните короткий SQL из чата.');else fail(e);btn.disabled=false;btn.textContent='Сохранить'}}
 
 
 /* ---------- похожие пациенты ---------- */
@@ -613,7 +633,7 @@ function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',n
   openPat.v=null;
   if(!isNew)api.patAppts(p.id).then(v=>{openPat.v=v;redrawPlans();
     v.sort((x,y)=>(y.date+pad(y.start)).localeCompare(x.date+pad(x.start)));const el=$('#phist');if(!el)return;
-    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
+    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${a.service&&byId(S.set.services||[],a.service)?' · '+esc(byId(S.set.services,a.service).name):''}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
 
 function redrawPlans(){const el=$('#pplans'),pid=$('#shc').dataset.pid;if(!el||!pid||!openPat.v)return;const pl=patPlans(pid);
   if(!pl.length){el.innerHTML='<p class="muted" style="margin:0">Планов пока нет. Добавьте план с общей стоимостью лечения, и оплаты по визитам будут вычитаться из неё.</p>';return}
@@ -632,8 +652,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='sheet'&&e.target===t)return closeSheet();
   if(t.id==='dlg'&&e.target===t)return dlg.res&&dlg.res(null);
   if(ds.dlg!==undefined)return dlg.res(ds.dlg==='0'?null:ds.dlg);
-  if(ds.tab){if(S.view==='settings'&&ds.tab!=='settings'&&draft&&isAdmin()){const pick=o=>JSON.stringify(['statuses','labels','start','end','step'].map(k=>k==='statuses'||k==='labels'?o[k].filter(x=>x.name.trim()).map(x=>[x.name.trim(),x.color]):o[k]));
-      if(pick(draft)!==pick(S.set)){const r=await dlg(`<p style="font-weight:600;margin:6px 0 4px">Сохранить изменения в настройках?</p><p class="muted" style="margin:0">Статусы, метки или часы журнала изменены, но не сохранены.</p><div class="acts"><button class="btn ghost" data-dlg="no">Не сохранять</button><button class="btn" data-dlg="yes">Сохранить</button></div>`);
+  if(ds.tab){if(S.view==='settings'&&ds.tab!=='settings'&&draft&&isAdmin()){const pick=o=>JSON.stringify(['services','statuses','labels','start','end','step'].map(k=>k==='services'||k==='statuses'||k==='labels'?(o[k]||[]).filter(x=>x.name.trim()).map(x=>[x.name.trim(),x.color,x.icon||'']):o[k]));
+      if(pick(draft)!==pick(S.set)){const r=await dlg(`<p style="font-weight:600;margin:6px 0 4px">Сохранить изменения в настройках?</p><p class="muted" style="margin:0">Процедуры, статусы, метки или часы журнала изменены, но не сохранены.</p><div class="acts"><button class="btn ghost" data-dlg="no">Не сохранять</button><button class="btn" data-dlg="yes">Сохранить</button></div>`);
         if(!r)return;if(r==='yes'){const b=$('#saveset');if(b){b.click();await new Promise(res=>setTimeout(res,1500))}}}}
     S.view=ds.tab;if(ds.tab!=='settings')draft=null;if(ds.tab==='journal')S.scrolled=null;$('#main').innerHTML='';return render()}
   if(ds.close!==undefined)return closeSheet();
@@ -658,6 +678,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(ds.pm)return choosePat(ds.pm);
   if(ds.popen){closeSheet();return openPat(ds.popen)}
   if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
+  if(t.closest('#fsv')){form.service=ds.v;document.querySelectorAll('#fsv .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));return}
   if(ds.mr){[S.mf,S.mt]=ds.mr.split('|');return renderMoney()}
@@ -677,10 +698,11 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='pdel'){if(!ready())return;if(await ask('Удалить пациента из списка? Его прошлые записи в журнале останутся.','Удалить')){try{await api.delPat($('#shc').dataset.pid);closeSheet()}catch(er){fail(er)}}return}
   if(t.id==='pbook'){const id=$('#shc').dataset.pid;S.view='journal';render();return openAppt(null,{patientId:id,start:S.set.start})}
   if(ds.go){closeSheet();S.view='journal';return setDate(ds.go)}
-  if(ds.color){const c=await pickColor();if(c){setDraft(ds.color+'.color',c);t.style.background=c}return}
-  if(ds.add){draft[ds.add].push({id:uid(),name:'',color:ds.add==='statuses'?'#8a94a6':PAL[draft[ds.add].length%10]});renderSettings();const ins=document.querySelectorAll(`[data-k^="${ds.add}."]`);ins[ins.length-1]?.focus();return}
+  if(ds.color){const c=await pickColor();if(c){setDraft(ds.color+'.color',c);if(ds.color.startsWith('services.'))renderSettings();else t.style.background=c}return}
+  if(ds.icon!==undefined){const c=await dlg(`<div class="shh"><h2>Значок</h2></div><div class="pal">${Object.keys(SVC_IC).map(k=>`<button class="svpick" data-dlg="${k}" aria-label="${k}">${svcIcon(k,'#14212a')}</button>`).join('')}</div><button class="btn ghost" data-dlg="0" style="width:100%">Отмена</button>`);if(c){draft.services[+ds.icon].icon=c;renderSettings()}return}
+  if(ds.add){draft[ds.add].push({id:uid(),name:'',color:ds.add==='statuses'?'#8a94a6':PAL[draft[ds.add].length%10],...(ds.add==='services'?{icon:'tooth'}:{})});renderSettings();const ins=document.querySelectorAll(`[data-k^="${ds.add}."]`);ins[ins.length-1]?.focus();return}
   if(ds.rm){const[k,i]=ds.rm.split('.');const x=draft[k][+i];if(k==='doctors'&&x.name&&!await ask(`Убрать врача «${x.name}»? Его записи перестанут показываться в журнале.`,'Убрать'))return;draft[k].splice(+i,1);return renderSettings()}
-  if(t.id==='saveset'){if(!ready())return;let fr;try{fr=await api.freshSet()}catch(er){return fail(er)}const s={...fr,statuses:draft.statuses,labels:draft.labels,start:draft.start,end:draft.end,step:draft.step};for(const k of['statuses','labels'])s[k]=s[k].filter(x=>x.name.trim()).map(x=>({...x,name:x.name.trim()}));
+  if(t.id==='saveset'){if(!ready())return;let fr;try{fr=await api.freshSet()}catch(er){return fail(er)}const s={...fr,services:draft.services,statuses:draft.statuses,labels:draft.labels,start:draft.start,end:draft.end,step:draft.step};for(const k of['services','statuses','labels'])s[k]=s[k].filter(x=>x.name.trim()).map(x=>({...x,name:x.name.trim()}));
     if(s.end<=s.start)return toast('Конец рабочего дня должен быть позже начала');if(!s.statuses.length)return toast('Нужен хотя бы один статус');
     try{await api.putSet(s);S.set=norm(s);draft=null;renderSettings();toast('Настройки сохранены')}catch(er){fail(er)}return}
   if(ds.doced!==undefined)return openDocEd(ds.doced);

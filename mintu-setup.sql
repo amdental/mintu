@@ -261,4 +261,5 @@ drop policy if exists plans_edit on public.plans;
 create policy plans_add on public.plans for insert to authenticated with check (public.is_admin(clinic_id));
 create policy plans_edit on public.plans for update to authenticated using (public.is_admin(clinic_id)) with check (public.is_admin(clinic_id));
 
+alter table public.appointments add column if not exists service text not null default '';
 select 'Mintu: база готова' as result;
