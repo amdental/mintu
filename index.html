@@ -244,7 +244,21 @@ function note(t){$('#note').textContent=t||''}
 function subMonth(m){if(S.month===m||!A.cid)return;S.month=m;S.days={};S.sideCache={};
   loadMonth(m).then(d=>{if(S.month!==m)return;S.days=d;note('');render()}).catch(e=>{console.error(e);note('Не удалось загрузить записи. Проверьте интернет.')})}
 const refresh=()=>{if(S.view!=='settings')render()};
-function subscribe(){if(chan)sb.removeChannel(chan);const me=chan=sb.channel('clinic-'+A.cid);let down=false;
+/* подстраховка к realtime: каждые 10 с тихо забираем изменения с сервера */
+let pollT=null;
+function startPoll(){clearInterval(pollT);const t0=Date.now()-10*60000;S.lastA=t0;S.lastP=t0;pollT=setInterval(poll,10000)}
+async function poll(){if(document.hidden||!A.cid||poll.busy||!S.month)return;poll.busy=true;const cid=A.cid;
+  try{const iso=ms=>new Date(ms).toISOString();let ch=false;
+    const ra=ok(await sb.from('appointments').select('*').eq('clinic_id',cid).gt('updated_at',iso(S.lastA)).order('updated_at').limit(500));
+    const rp=ok(await sb.from('patients').select('*').eq('clinic_id',cid).gt('updated_at',iso(S.lastP)).order('updated_at').limit(500));
+    if(cid!==A.cid)return;
+    for(const r of ra||[]){const u=Date.parse(r.updated_at)||0;if(u>S.lastA)S.lastA=u;const cur=Object.values(S.days).some(d=>d.appts&&d.appts[r.id]);
+      if(r.deleted){if(cur){dropAppt(r.id);ch=true}}else{const a=toA(r),o=cur&&Object.values(S.days).map(d=>d.appts&&d.appts[r.id]).find(Boolean);if(!o||o.updated!==a.updated){applyAppt(a);ch=true}}}
+    for(const r of rp||[]){const u=Date.parse(r.updated_at)||0;if(u>S.lastP)S.lastP=u;S.pats={...S.pats};if(r.deleted)delete S.pats[r.id];else S.pats[r.id]=toP(r);ch=true}
+    if(ch&&$('#sheet').hidden)refresh();else if(ch)poll.pending=true}
+  catch(e){console.warn('poll',e)}finally{poll.busy=false}}
+function subscribe(){startPoll();try{sb.auth.getSession().then(({data})=>{const t=data&&data.session&&data.session.access_token;if(t&&sb.realtime&&sb.realtime.setAuth)sb.realtime.setAuth(t)})}catch(e){}
+  if(chan)sb.removeChannel(chan);const me=chan=sb.channel('clinic-'+A.cid);let down=false;
   const f='clinic_id=eq.'+A.cid;
   me.on('postgres_changes',{event:'*',schema:'public',table:'appointments',filter:f},p=>{const r=p.new;if(!r||!r.id)return;r.deleted?dropAppt(r.id):applyAppt(toA(r));refresh()})
    .on('postgres_changes',{event:'*',schema:'public',table:'plans',filter:f},p=>{const r=p.new;if(!r||!r.id)return;S.plans={...S.plans};if(r.deleted)delete S.plans[r.id];else S.plans[r.id]=toPl(r);redrawPlans()})
@@ -438,7 +452,7 @@ function setDraft(path,val){const[k,i,f]=path.split('.');draft[k][+i][f||'name']
 
 /* ---------- sheets ---------- */
 function openSheet(h){$('#shc').innerHTML=h;$('#sheet').hidden=false}
-function closeSheet(){$('#sheet').hidden=true;$('#shc').innerHTML=''}
+function closeSheet(){$('#sheet').hidden=true;$('#shc').innerHTML='';if(poll.pending){poll.pending=false;refresh()}}
 function dlg(h){return new Promise(res=>{$('#dlgc').innerHTML=h;$('#dlg').hidden=false;dlg.res=v=>{$('#dlg').hidden=true;res(v)}})}
 const ask=(t,yes='Да')=>dlg(`<p style="font-weight:600;margin:6px 0 4px">${esc(t)}</p><div class="acts"><button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="1">${esc(yes)}</button></div>`);
 const pickColor=()=>dlg(`<div class="shh"><h2>Цвет</h2></div><div class="pal">${PAL.map(c=>`<button style="background:${c}" data-dlg="${c}" aria-label="${c}"></button>`).join('')}</div><button class="btn ghost" data-dlg="0" style="width:100%">Отмена</button>`);
