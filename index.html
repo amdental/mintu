@@ -123,6 +123,7 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 .cal button.past{color:var(--mute)}
 .lg{display:flex;gap:14px;font-size:13px;color:var(--mute);margin-top:12px;flex-wrap:wrap}.lg span{white-space:nowrap}.lg s{color:var(--ink)}.lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
 .list{padding:8px max(4vw,12px) 90px}
+.pcols{display:flex;height:100%}.pcols>.list{flex:1;min-width:0;overflow:auto;padding-left:max(2vw,12px);padding-right:max(2vw,12px)}.pcols>.pcol2{flex:0 0 clamp(360px,38vw,560px);border-left:1px solid var(--line);}.pch{font-size:20px;font-weight:800;margin:10px 0 0}
 .pi{display:flex;align-items:center;gap:12px;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid var(--line);min-height:60px}
 .pi div{flex:1;min-width:0}.pi b{display:block;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pi small{color:var(--mute);font-size:14px}
 .search{position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2;display:flex;gap:8px}
@@ -385,11 +386,25 @@ function renderJournal(){
   m.innerHTML=h+'</div>';
   if(S.scrolled!==S.date){S.scrolled=S.date;const first=list.length?Math.min(...list.map(a=>a.start)):st.start;const target=showNow?nowM-60:first-15;m.scrollTop=Math.max(0,px(target))}
 }
-function renderPatients(){const m=$('#main');
-  if(!m.querySelector('#pq')){m.scrollTop=0;m.innerHTML=`<div class="list"><div class="search"><input id="pq" type="search" placeholder="Поиск по имени или телефону" autocomplete="off"><button class="btn" id="newpat" style="flex:none">+ Новый</button></div><div id="plist"></div></div>`;$('#pq').value=S.q}
+function renderPatients(){const m=$('#main');const wide=wideOK(),pm=wide?'wide':(S.pmode||'all');
+  if(wide&&(!m.querySelector('#pq')||m.dataset.pm!==pm)){m.dataset.pm=pm;m.scrollTop=0;m.innerHTML=`<div class="pcols"><div class="list"><div class="search"><input id="pq" type="search" placeholder="Поиск по имени или телефону" autocomplete="off"><button class="btn" id="newpat" style="flex:none">+ Новый</button></div><div id="plist"></div></div><div class="list pcol2"><h2 class="pch">Планы лечения</h2><div id="planl"></div></div></div>`;$('#pq').value=S.q;loadPlanPays()}
+  if(wide)drawPlanList();
+  if(!wide&&(!m.querySelector('#pq')||m.dataset.pm!==pm)){m.dataset.pm=pm;m.scrollTop=0;m.innerHTML=`<div class="list"><div class="chips" style="margin-top:10px"><button class="chip${pm==='all'?' on':''}" data-pmode="all">Все пациенты</button><button class="chip${pm==='plans'?' on':''}" data-pmode="plans">Планы лечения</button></div><div class="search"><input id="pq" type="search" placeholder="Поиск по имени или телефону" autocomplete="off"><button class="btn" id="newpat" style="flex:none">+ Новый</button></div><div id="plist"></div></div>`;$('#pq').value=S.q;if(pm==='plans')loadPlanPays()}
+  if(pm==='plans')return drawPlanList();
   const arr=match(S.q,500);
   $('#plist').innerHTML=arr.length?arr.map(p=>{const l=byId(S.set.labels,p.label);return`<button class="pi" data-pat="${esc(p.id)}"><span class="av" style="background:${l?col(l.color):'#d3d8dd'}">${esc(ini(p.name))}</span><div><b>${esc(p.name)}</b><small>${esc(p.phone||'без телефона')}${l?' · '+esc(l.name):''}</small></div></button>`}).join('')+`<p class="muted">Всего пациентов: ${Object.keys(S.pats).length}</p>`
     :`<div class="empty">${S.q?'Никого не нашли.':'Пациентов пока нет. Они появятся, когда вы добавите первую запись, или нажмите «+ Новый».'}</div>`}
+async function loadPlanPays(){const el=()=>$('#planl')||$('#plist');if(el())el().innerHTML='<p class="muted">Загрузка…</p>';
+  try{const[rows,pl]=await Promise.all([fetchAll(()=>sb.from('appointments').select('id,plan_id,paid').eq('clinic_id',A.cid).eq('deleted',false).neq('plan_id','').not('paid','is',null).order('id')),loadPlans()]);
+    S.plans=pl;const m={};rows.forEach(r=>{m[r.plan_id]=(m[r.plan_id]||0)+(+r.paid||0)});S.planPaid=m;drawPlanList()}
+  catch(e){console.error(e);if(el())el().innerHTML='<p class="muted">Не удалось загрузить планы. Проверьте интернет.</p>'}}
+function drawPlanList(){const el=$('#planl')||$('#plist');if(!el||!S.planPaid)return;const q=(S.q||'').trim().toLowerCase(),dg=q.replace(/\D/g,'');
+  const rows=Object.values(S.plans||{}).map(x=>{const p=S.pats[x.patientId];if(!p)return null;const paid=S.planPaid[x.id]||0;return{x,p,paid,left:x.total-paid}}).filter(Boolean)
+    .filter(r=>!q||normN(r.p.name).includes(normN(q))||String(r.x.name||'').toLowerCase().includes(q)||(dg.length>=3&&String(r.p.phone||'').replace(/\D/g,'').includes(dg)));
+  const act=rows.filter(r=>!(r.x.total>0&&r.left<=0)).sort((a,b)=>String(a.p.name).localeCompare(String(b.p.name),'ru')),arc=rows.filter(r=>r.x.total>0&&r.left<=0).sort((a,b)=>String(a.p.name).localeCompare(String(b.p.name),'ru'));
+  const card=r=>{const pc=r.x.total>0?Math.min(100,r.paid/r.x.total*100):0;return`<button class="plan" data-pat="${esc(r.p.id)}"><div class="pl1"><b>${esc(r.p.name)}</b><small>${esc(r.x.name||'План лечения')}</small><span class="num">${eur(r.x.total)}</span></div><div class="pbar"><i style="width:${pc}%"></i></div><div class="pl2"><span>Оплачено ${eur(r.paid)}</span><b style="color:${r.left>0?'var(--coral)':'var(--acc)'}">${r.left>0?'Осталось '+eur(r.left):r.left<0?'Переплата '+eur(-r.left):'Оплачен полностью'}</b></div></button>`};
+  el.innerHTML=`<div class="sec"${$('#planl')?' style="margin-top:4px"':''}>Активные · ${act.length}</div>${act.length?act.map(card).join(''):`<p class="muted">${q?'Никого не нашли.':'Активных планов нет. План добавляется в карточке пациента: «+ План лечения».'}</p>`}
+  ${arc.length?`<button class="sec" id="arctog" style="display:flex;width:100%;align-items:center;gap:8px">Архив: оплачены полностью · ${arc.length}<span style="margin-left:auto;color:var(--acc);font-size:14px">${S.arcOpen?'Скрыть':'Показать'}</span></button>${S.arcOpen?arc.map(card).join(''):''}`:''}`}
 function match(q,n){q=(q||'').trim().toLowerCase();const dg=q.replace(/\D/g,'');const all=Object.values(S.pats).filter(p=>p&&p.id);
   const r=q?all.filter(p=>String(p.name||'').toLowerCase().includes(q)||(dg.length>=3&&String(p.phone||'').replace(/\D/g,'').includes(dg))):all;
   return r.sort((a,b)=>String(a.name).localeCompare(String(b.name),'ru')).slice(0,n)}
@@ -452,7 +467,7 @@ function setDraft(path,val){const[k,i,f]=path.split('.');draft[k][+i][f||'name']
 
 /* ---------- sheets ---------- */
 function openSheet(h){$('#shc').innerHTML=h;$('#sheet').hidden=false}
-function closeSheet(){$('#sheet').hidden=true;$('#shc').innerHTML='';if(poll.pending){poll.pending=false;refresh()}}
+function closeSheet(){$('#sheet').hidden=true;$('#shc').innerHTML='';if(poll.pending){poll.pending=false;refresh()}if(S.view==='patients'&&(S.pmode==='plans'||wideOK())&&A.cid)loadPlanPays()}
 function dlg(h){return new Promise(res=>{$('#dlgc').innerHTML=h;$('#dlg').hidden=false;dlg.res=v=>{$('#dlg').hidden=true;res(v)}})}
 const ask=(t,yes='Да')=>dlg(`<p style="font-weight:600;margin:6px 0 4px">${esc(t)}</p><div class="acts"><button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="1">${esc(yes)}</button></div>`);
 const pickColor=()=>dlg(`<div class="shh"><h2>Цвет</h2></div><div class="pal">${PAL.map(c=>`<button style="background:${c}" data-dlg="${c}" aria-label="${c}"></button>`).join('')}</div><button class="btn ghost" data-dlg="0" style="width:100%">Отмена</button>`);
@@ -476,7 +491,7 @@ function renderSide(){const w=$('#wrap'),el=$('#side');const on=S.view==='journa
   if(S.sideCache[m])return put(calGrid(y,mo,m,S.sideCache[m]));
   put('<p class="muted">Загрузка…</p>');
   loadMonth(m).then(d=>{S.sideCache[m]=d;if(S.sideM===m)renderSide()}).catch(()=>{if(S.sideM===m)put('<p class="muted">Не удалось загрузить месяц</p>')})}
-addEventListener('resize',()=>{if(S.view==='journal'&&wideOK()!==$('#wrap').classList.contains('wide')){S.scrolled=null;render()}});
+addEventListener('resize',()=>{if(S.view==='patients'&&(($('#main').dataset.pm==='wide')!==wideOK()))render();if(S.view==='journal'&&wideOK()!==$('#wrap').classList.contains('wide')){S.scrolled=null;render()}});
 function openDocPick(){const sel=new Set(S.sel.length?S.sel:docs().map(d=>d.id));
   openSheet(`<div class="shh"><h2>Какие врачи видны</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><div class="chips" id="dp" style="margin:10px 0">${docs().map(d=>`<button class="chip${sel.has(d.id)?' on':''}" data-dp="${esc(d.id)}"><i style="background:${col(d.color)}"></i>${esc(d.name)}${d.role?` <small class="muted">${esc(d.role)}</small>`:''}</button>`).join('')}</div><div class="acts"><button class="btn ghost" id="dpall">Все</button><button class="btn" id="dpok">Применить</button></div>`)}
 
@@ -625,6 +640,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='fab'){if(S.view==='patients')return openPat();const nowM=new Date().getHours()*60+new Date().getMinutes();const st=S.set;let s=S.date===today()?Math.ceil(nowM/(st.step===10?10:15))*(st.step===10?10:15):st.start;if(s<st.start||s>=st.end)s=st.start;return openAppt(null,{start:s})}
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
+  if(ds.pmode){S.pmode=ds.pmode;return renderPatients()}
+  if(t.id==='arctog'){S.arcOpen=!S.arcOpen;return drawPlanList()}
   if(ds.pm)return choosePat(ds.pm);
   if(ds.popen){closeSheet();return openPat(ds.popen)}
   if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
