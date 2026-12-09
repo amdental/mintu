@@ -374,7 +374,7 @@ function renderJournal(){
   times=`<span class="h" style="top:8px">${hm(st.start)}</span>`+times;
   const nowM=new Date().getHours()*60+new Date().getMinutes(),showNow=S.date===today()&&nowM>st.start&&nowM<st.end;
   let h=`<div class="grid" style="--n:${ds.length}"><div class="corner"></div>`;
-  ds.forEach(d=>h+=`<div class="dh" data-dhd="${esc(d.id)}" title="Часы работы в этот день"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><b>${esc(d.name)}</b>${d.role?`<small>${esc(d.role)}</small>`:''}</div>`);
+  ds.forEach(d=>h+=`<div class="dh" role="button" tabindex="0" onclick="" data-dhd="${esc(d.id)}" title="Часы работы в этот день"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><b>${esc(d.name)}</b>${d.role?`<small>${esc(d.role)}</small>`:''}</div>`);
   h+=`<div class="times" style="height:${tot}px;position:sticky">${times}</div>`;
   ds.forEach(d=>{const mine=layout(list.filter(a=>a.doctor===d.id));
     const wh=docHours(d,S.date);let offH='';
