@@ -730,7 +730,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='aretry')return afterLogin(A.user);
   if(t.id==='cnsave'){const n=$('#cn').value.trim();if(!n)return toast('Введите название');try{const r=ok(await sb.from('clinics').update({name:n}).eq('id',A.cid).select('id'));if(!r.length)throw noRights();A.name=n;const c=A.list.find(x=>x.id===A.cid);if(c)c.name=n;toast('Название сохранено')}catch(er){fail(er)}return}
 });
+const capName=v=>v.toLocaleLowerCase('lv').replace(/(^|[\s\-'’])(\p{L})/gu,(m,a,b)=>a+b.toLocaleUpperCase('lv'));
 document.addEventListener('input',e=>{const t=e.target;
+  if(t.id==='fname'||t.id==='pname'){const v=capName(t.value);if(v!==t.value){const c=t.selectionStart;t.value=v;try{t.setSelectionRange(c,c)}catch(_){}}}
   if(t.id==='pq'){S.q=t.value;return renderPatients()}
   if(t.id==='plq'){S.plq=t.value;return drawPlanList()}
   if((t.id==='fname'||t.id==='fphone')&&form&&$('#fsug')){$('#fsug').innerHTML=form.patientId?'':sugHTML(liveMatch($('#fname').value,$('#fphone').value,6),'data-pm');return}
