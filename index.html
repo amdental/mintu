@@ -67,6 +67,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .off span{position:sticky;top:110px;display:block;text-align:center;font-size:13px;color:var(--mute);padding-top:10px;font-weight:600}
 .dh small{color:var(--mute);font-size:12px;line-height:1.1}
 .cal button.cl span{color:var(--mute);text-decoration:line-through}
+.wcal button{max-width:60px}.wcal .wcd{display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:12px;background:var(--bg2);line-height:1.1}.wcal .wcd small{font-size:9.5px;font-weight:600;opacity:.9}.wcal .wcd.on{background:var(--acc);color:#fff}.wcal .wcd.on span{background:none;color:#fff;width:auto;height:auto}.wcal .wcd.past{opacity:.55}
 .cal button.on span{background:var(--red);color:#fff;border-radius:50%;width:70%;height:70%;display:grid;place-items:center;text-decoration:none}
 .week button.d.cl{opacity:.45}
 .wrow{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}
@@ -215,10 +216,10 @@ const DEF={doctors:[],statuses:[{id:'wait',name:'Ожидается',color:'#8a9
 const ls={get(k,d){try{const v=localStorage.getItem('zj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('zj_'+k,JSON.stringify(v))}catch(e){}}};
 const dates=x=>Array.isArray(x)?[...new Set(x.filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))].sort():[];
 const normH=(h,st,en)=>Array.isArray(h)&&h.length===7?h.map(x=>Array.isArray(x)&&x.length===2&&+x[1]>+x[0]?[+x[0],+x[1]]:null):Array(7).fill(0).map(()=>[st,en]);
-const normEx=e=>{const o={};if(e&&typeof e==='object'){const lim=addDays(today(),-60);for(const k in e){const v=e[k];if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&k>=lim&&Array.isArray(v)&&+v[1]>+v[0])o[k]=[+v[0],+v[1]]}}return o};
+const normEx=e=>{const o={};if(e&&typeof e==='object'){const lim=addDays(today(),-120);for(const k in e){const v=e[k];if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&k>=lim&&Array.isArray(v)&&+v[1]>+v[0])o[k]=[+v[0],+v[1]]}}return o};
 const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color)})):null;
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
-  const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off),ex:normEx(o.ex)})):[];
+  const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off),ex:normEx(o.ex),...(o.cal?{cal:true}:{})})):[];
   const services=Array.isArray(s.services)?s.services.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color),icon:SVC_IC[o.icon]?o.icon:'tooth'})):DEF_SVC.map(o=>({...o}));
   return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed)}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
@@ -348,10 +349,10 @@ function shareInvite(email){const t=inviteText(email);
 const docs=()=>S.set.doctors;
 const rowH=s=>s===60?66:s===30?44:22;
 const wdI=k=>(pk(k).getDay()+6)%7;
-const docHours=(d,k)=>{if(S.set.closed.includes(k)||(d.off||[]).includes(k))return null;if(d.ex&&d.ex[k])return d.ex[k];return d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end]};
+const docHours=(d,k)=>{if(S.set.closed.includes(k)||(d.off||[]).includes(k))return null;if(d.ex&&d.ex[k])return d.ex[k];if(d.cal)return null;return d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end]};
 const capacity=k=>visDocs().reduce((t,d)=>{const h=docHours(d,k);return t+(h?Math.max(0,Math.min(h[1],S.set.end)-Math.max(h[0],S.set.start)):0)},0);
 const WDS=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
-function sched(d){const parts=[];let i=0;while(i<7){const h=d.hours[i];if(!h){i++;continue}let j=i;while(j+1<7&&d.hours[j+1]&&d.hours[j+1][0]===h[0]&&d.hours[j+1][1]===h[1])j++;parts.push((j>i?WDS[i]+'–'+WDS[j]:WDS[i])+' '+hm(h[0])+'–'+hm(h[1]));i=j+1}return parts.join(', ')||'нет рабочих дней'}
+function sched(d){if(d.cal){const m=today().slice(0,7);const n=Object.keys(d.ex||{}).filter(k=>k.startsWith(m)).length;return 'по календарю · в этом месяце '+n+' дн.'}const parts=[];let i=0;while(i<7){const h=d.hours[i];if(!h){i++;continue}let j=i;while(j+1<7&&d.hours[j+1]&&d.hours[j+1][0]===h[0]&&d.hours[j+1][1]===h[1])j++;parts.push((j>i?WDS[i]+'–'+WDS[j]:WDS[i])+' '+hm(h[0])+'–'+hm(h[1]));i=j+1}return parts.join(', ')||'нет рабочих дней'}
 const visDocs=()=>{const v=docs().filter(d=>!S.sel.length||S.sel.includes(d.id));return v.length?v:docs()};
 const dayAppts=k=>{const d=S.days[k];return d&&d.appts?Object.values(d.appts).filter(a=>a&&a.id):[]};
 const pName=a=>(S.pats[a.patientId]||{}).name||a.name||'Без имени';
@@ -381,7 +382,7 @@ function renderWeek(){const d=pk(S.date),mon=addDays(S.date,-((d.getDay()+6)%7))
   for(let i=0;i<7;i++){const k=addDays(mon,i);h+=`<button class="d${k===S.date?' on':''}${i>4?' we':''}${k===td?' td':''}${S.set.closed.includes(k)?' cl':''}" data-day="${k}">${WD[i]}<b>${pk(k).getDate()}</b></button>`}
   $('#weekbar').innerHTML=`<div class="week">${h}<button class="ar" data-wk="7" aria-label="Следующая неделя">›</button></div>`}
 function renderJournal(){
-  const m=$('#main'),st=S.set,ds=visDocs().filter(d=>docHours(d,S.date));
+  const m=$('#main'),st=S.set,dayL=dayAppts(S.date),ds=visDocs().filter(d=>docHours(d,S.date)||dayL.some(a=>a.doctor===d.id));
   if(!docs().length){m.innerHTML=`<div class="empty"><p>Врачи ещё не добавлены.</p><button class="btn" data-tab="settings">Добавить врачей</button></div>`;return}
   if(!ds.length){m.innerHTML=`<div class="empty"><p>${S.set.closed.includes(S.date)?'В этот день клиника закрыта.':'В этот день '+(visDocs().length<docs().length?'выбранные врачи не работают':'никто не работает')+'.'}</p><p class="muted">Выходные и часы работы меняются в настройках.</p></div>`;return}
   const H=rowH(st.step),slots=Math.ceil((st.end-st.start)/st.step),tot=slots*H,px=min=>(min-st.start)/st.step*H;
@@ -510,16 +511,16 @@ function renderSide(){const w=$('#wrap'),el=$('#side');const on=S.view==='journa
   loadMonth(m).then(d=>{S.sideCache[m]=d;if(S.sideM===m)renderSide()}).catch(()=>{if(S.sideM===m)put('<p class="muted">Не удалось загрузить месяц</p>')})}
 addEventListener('resize',()=>{if(S.view==='journal'&&wideOK()!==$('#wrap').classList.contains('wide')){S.scrolled=null;render()}});
 async function dayHours(id){const d=byId(docs(),id);if(!d)return;if(!isAdmin())return toast('Часы работы меняет администратор');
-  const k=S.date,dt=pk(k),cur=docHours(d,k),base=d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end],h=cur||base||[S.set.start,S.set.end];
+  const k=S.date,dt=pk(k),cur=docHours(d,k),base=d.cal?null:d.hours?d.hours[wdI(k)]:[S.set.start,S.set.end],h=cur||base||[S.set.start,S.set.end];
   let o1='',o2='';for(let t=300;t<=1410;t+=15){o1+=`<option value="${t}"${t===h[0]?' selected':''}>${hm(t)}</option>`;o2+=`<option value="${t}"${t===h[1]?' selected':''}>${hm(t)}</option>`}
   const spec=(d.ex&&d.ex[k])||(d.off||[]).includes(k);
-  const r=await dlg(`<p style="font-weight:700;margin:6px 0 2px">${esc(d.name)}</p><p class="muted" style="margin:0">${dt.getDate()} ${MONG[dt.getMonth()]}, только этот день. Обычно: ${base?hm(base[0])+'–'+hm(base[1]):'выходной'}.</p>
+  const r=await dlg(`<p style="font-weight:700;margin:6px 0 2px">${esc(d.name)}</p><p class="muted" style="margin:0">${dt.getDate()} ${MONG[dt.getMonth()]}, только этот день.${d.cal?'':` Обычно: ${base?hm(base[0])+'–'+hm(base[1]):'выходной'}.`}</p>
    <div class="row"><label class="f"><span>С</span><select id="dhs">${o1}</select></label><label class="f"><span>До</span><select id="dhe">${o2}</select></label></div>
-   <div class="acts" style="flex-wrap:wrap"><button class="btn ghost" data-dlg="off">Выходной в этот день</button>${spec?'<button class="btn ghost" data-dlg="reset">Как обычно</button>':''}<button class="btn" data-dlg="save">Сохранить</button></div><button class="btn ghost" data-dlg="0" style="width:100%;margin-top:8px">Отмена</button>`);
+   <div class="acts" style="flex-wrap:wrap"><button class="btn ghost" data-dlg="off">${d.cal?'Не работает в этот день':'Выходной в этот день'}</button>${spec&&!d.cal?'<button class="btn ghost" data-dlg="reset">Как обычно</button>':''}<button class="btn" data-dlg="save">Сохранить</button></div><button class="btn ghost" data-dlg="0" style="width:100%;margin-top:8px">Отмена</button>`);
   if(!r)return;const s0=+$('#dhs').value,e0=+$('#dhe').value;
   if(r==='save'&&!(e0>s0))return toast('Конец должен быть позже начала');
   try{await saveSetWith(s=>{const x=byId(s.doctors,id);if(!x)return;x.ex=x.ex||{};x.off=(x.off||[]).filter(z=>z!==k);delete x.ex[k];
-      if(r==='off')x.off.push(k);else if(r==='save'&&!(base&&base[0]===s0&&base[1]===e0))x.ex[k]=[s0,e0]});
+      if(r==='off'){if(!x.cal)x.off.push(k)}else if(r==='save'&&(x.cal||!(base&&base[0]===s0&&base[1]===e0)))x.ex[k]=[s0,e0]});
     render();toast(r==='off'?'Отмечен выходной':r==='reset'?'Часы как обычно':'Часы на этот день сохранены')}catch(er){fail(er)}}
 function openDocPick(){const sel=new Set(S.sel.length?S.sel:docs().map(d=>d.id));
   openSheet(`<div class="shh"><h2>Какие врачи видны</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><div class="chips" id="dp" style="margin:10px 0">${docs().map(d=>`<button class="chip${sel.has(d.id)?' on':''}" data-dp="${esc(d.id)}"><i style="background:${col(d.color)}"></i>${esc(d.name)}${d.role?` <small class="muted">${esc(d.role)}</small>`:''}</button>`).join('')}</div><div class="acts"><button class="btn ghost" id="dpall">Все</button><button class="btn" id="dpok">Применить</button></div>${isAdmin()?`<div class="sec">Часы работы на ${pk(S.date).getDate()} ${MONG[pk(S.date).getMonth()]}</div><p class="muted" style="margin:-4px 0 6px">Нажмите на врача, чтобы изменить часы только на этот день или отметить выходной.</p>${docs().map(d=>{const h=docHours(d,S.date);return`<button class="pi" data-dhday="${esc(d.id)}" style="min-height:48px"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><div><b>${esc(d.name)}</b><small>${h?hm(h[0])+'–'+hm(h[1]):'не работает'}${d.ex&&d.ex[S.date]?' · изменено':''}</small></div><span class="muted">›</span></button>`}).join('')}`:''}`)}
@@ -531,19 +532,26 @@ function offCal(){const[y,mo]=ed.m.split('-').map(Number),first=new Date(y,mo-1,
   const up=ed.off.filter(x=>x>=td);
   return `<div class="shh" style="margin-top:6px"><button class="ic" data-offm="-1" aria-label="Предыдущий месяц">‹</button><h2 style="text-align:center;font-size:17px">${MON[mo-1]} ${y}</h2><button class="ic" data-offm="1" aria-label="Следующий месяц">›</button></div><div class="cal">${g}</div>
   <p class="muted">${up.length?'Отмечено впереди: '+up.map(k=>{const d=pk(k);return d.getDate()+' '+MONG[d.getMonth()]}).join(', '):'Нажимайте на дни, чтобы отметить их нерабочими. Можно сразу несколько.'}</p>${up.length?'<button class="btn ghost" id="offclr" style="min-height:40px">Снять все будущие отметки</button>':''}`}
+function workCal(){const[y,mo]=ed.m.split('-').map(Number),first=new Date(y,mo-1,1),off=(first.getDay()+6)%7,n=new Date(y,mo,0).getDate(),td=today();
+  let g=WD.map(w=>`<div class="wd">${w}</div>`).join('')+'<div></div>'.repeat(off);let cnt=0;
+  for(let i=1;i<=n;i++){const k=y+'-'+pad(mo)+'-'+pad(i),h=ed.ex[k];if(h)cnt++;g+=`<button data-wd="${k}" class="wcd${h?' on':''}${k<td?' past':''}${S.set.closed.includes(k)?' cl':''}${k===td?' td':''}"><span>${i}</span>${h?`<small>${hm(h[0])}<br>${hm(h[1])}</small>`:''}</button>`}
+  return `<div class="shh" style="margin-top:6px"><button class="ic" data-wm="-1" aria-label="Предыдущий месяц">‹</button><h2 style="text-align:center;font-size:17px">${MON[mo-1]} ${y}</h2><button class="ic" data-wm="1" aria-label="Следующий месяц">›</button></div><div class="cal wcal">${g}</div>
+  <p class="muted" style="margin:8px 0 6px">Рабочих дней в этом месяце: ${cnt}</p><div class="acts" style="margin-top:4px;flex-wrap:wrap"><button class="btn ghost" data-wfill="wk" style="min-height:40px">Отметить все будни месяца</button><button class="btn ghost" data-wfill="clr" style="min-height:40px">Очистить месяц</button></div>`}
+function drawWork(){const el=$('#wcal');if(el)el.innerHTML=workCal()}
 function drawOff(){const el=$('#offcal');if(el)el.innerHTML=offCal()}
 function openDocEd(id){const src=id?byId(S.set.doctors,id):null;
   const d=src?JSON.parse(JSON.stringify(src)):{id:uid(),name:'',role:'',color:PAL[S.set.doctors.length%10],hours:[0,1,2,3,4,5,6].map(i=>i<5?[S.set.start,S.set.end]:null),off:[]};
-  ed={kind:'doc',isNew:!src,d,off:[...d.off],m:S.date.slice(0,7)};
+  if(!d.cal){const ex={...(d.ex||{})},td=today();for(let i=-120;i<=120;i++){const k=addDays(td,i);if(ex[k]||(d.off||[]).includes(k))continue;const h=src?d.hours[wdI(k)]:null;if(h)ex[k]=[...h]}d.ex=ex;d.cal=true}
+  ed={kind:'doc',isNew:!src,d,ex:{...d.ex},off:[],m:S.date.slice(0,7),ws:S.set.start,we:S.set.end};
   let to='';for(let t=300;t<=1410;t+=15)to+=`<option value="${t}">${hm(t)}</option>`;
   const rows=d.hours.map((h,i)=>`<div class="wrow"><button class="chip${h?' on':''}" data-wday="${i}">${WDS[i]}</button><select data-hs="${i}" aria-label="Начало"${h?'':' disabled'}>${to.replace(`value="${h?h[0]:S.set.start}"`,`value="${h?h[0]:S.set.start}" selected`)}</select><select data-he="${i}" aria-label="Конец"${h?'':' disabled'}>${to.replace(`value="${h?h[1]:S.set.end}"`,`value="${h?h[1]:S.set.end}" selected`)}</select></div>`).join('');
   openSheet(`<div class="shh"><h2>${src?'Сотрудник':'Новый сотрудник'}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
   <div class="row"><label class="f"><span>Имя и фамилия</span><input id="dname" value="${esc(d.name)}" autocomplete="off"></label><label class="f"><span>Специальность</span><input id="drole" list="roles" value="${esc(d.role)}" placeholder="Zobārsts, Zobu higiēniste…" autocomplete="off"></label></div>
   <datalist id="roles">${[...new Set([...ROLES,...S.set.doctors.map(x=>x.role).filter(Boolean)])].map(r=>`<option value="${esc(r)}">`).join('')}</datalist>
   <div class="srow" style="margin-top:12px"><button class="sw" id="dcol" style="background:${col(d.color)}" aria-label="Цвет"></button><span class="muted">Цвет кружка в журнале</span></div>
-  <div class="sec">Часы работы</div><p class="muted" style="margin:-4px 0 10px">Выключите день, если в этот день недели сотрудник не работает.</p>${rows}
-  <button class="btn ghost" id="hcopy" style="min-height:40px">Часы понедельника на все рабочие дни</button>
-  <div class="sec">Нерабочие дни</div><p class="muted" style="margin:-4px 0 0">Отпуск, больничный, отгул.</p><div id="offcal">${offCal()}</div>
+  <div class="sec">График работы</div><p class="muted" style="margin:-4px 0 6px">Выберите часы и нажимайте на дни, когда сотрудник работает. Повторное нажатие убирает день. Дни недели ни к чему не привязаны.</p>
+  <div class="row"><label class="f"><span>С</span><select id="wsel1">${to.replace(`value="${ed.ws}"`,`value="${ed.ws}" selected`)}</select></label><label class="f"><span>До</span><select id="wsel2">${to.replace(`value="${ed.we}"`,`value="${ed.we}" selected`)}</select></label></div>
+  <div id="wcal">${workCal()}</div>
   <div class="acts">${src?'<button class="btn red" id="ddel">Удалить</button>':''}<button class="btn" id="dsave">Сохранить</button></div>`)}
 function openClosed(){ed={kind:'clinic',off:[...S.set.closed],m:S.date.slice(0,7)};
   openSheet(`<div class="shh"><h2>Выходные клиники</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><p class="muted" style="margin:0">В эти дни журнал будет закрыт для всех врачей.</p><div id="offcal">${offCal()}</div><div class="acts"><button class="btn" id="csave">Сохранить</button></div>`)}
@@ -707,14 +715,17 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
     try{await api.putSet(s);S.set=norm(s);draft=null;renderSettings();toast('Настройки сохранены')}catch(er){fail(er)}return}
   if(ds.doced!==undefined)return openDocEd(ds.doced);
   if(t.id==='closedbtn')return openClosed();
+  if(ds.wm){const[y,mo]=ed.m.split('-').map(Number);const d=new Date(y,mo-1+(+ds.wm),1);ed.m=d.getFullYear()+'-'+pad(d.getMonth()+1);return drawWork()}
+  if(ds.wd){const k=ds.wd,h=ed.ex[k],a=+$('#wsel1').value,b=+$('#wsel2').value;if(!(b>a))return toast('Конец работы должен быть позже начала');if(h&&h[0]===a&&h[1]===b)delete ed.ex[k];else ed.ex[k]=[a,b];return drawWork()}
+  if(ds.wfill){const[y,mo]=ed.m.split('-').map(Number),n=new Date(y,mo,0).getDate(),a=+$('#wsel1').value,b=+$('#wsel2').value;if(ds.wfill==='wk'&&!(b>a))return toast('Конец работы должен быть позже начала');
+    for(let i=1;i<=n;i++){const k=y+'-'+pad(mo)+'-'+pad(i);if(ds.wfill==='clr')delete ed.ex[k];else if(wdI(k)<5&&!S.set.closed.includes(k))ed.ex[k]=[a,b]}return drawWork()}
   if(ds.offm){const[y,mo]=ed.m.split('-').map(Number);const d=new Date(y,mo-1+(+ds.offm),1);ed.m=d.getFullYear()+'-'+pad(d.getMonth()+1);return drawOff()}
   if(ds.off){const i=ed.off.indexOf(ds.off);i<0?ed.off.push(ds.off):ed.off.splice(i,1);return drawOff()}
   if(t.id==='offclr'){const td=today();ed.off=ed.off.filter(x=>x<td);return drawOff()}
   if(ds.wday!==undefined){const i=+ds.wday;const on=!ed.d.hours[i];ed.d.hours[i]=on?[+$(`[data-hs="${i}"]`).value,+$(`[data-he="${i}"]`).value]:null;t.classList.toggle('on',on);$(`[data-hs="${i}"]`).disabled=!on;$(`[data-he="${i}"]`).disabled=!on;return drawOff()}
   if(t.id==='hcopy'){const h=ed.d.hours[0];if(!h)return toast('Сначала включите понедельник');ed.d.hours=ed.d.hours.map(x=>x?[...h]:x);document.querySelectorAll('[data-hs]').forEach(el=>{if(!el.disabled)el.value=h[0]});document.querySelectorAll('[data-he]').forEach(el=>{if(!el.disabled)el.value=h[1]});return}
   if(t.id==='dcol'){const c=await pickColor();if(c){ed.d.color=c;t.style.background=c}return}
-  if(t.id==='dsave'){if(!ready())return;const d=ed.d;d.name=$('#dname').value.trim();d.role=$('#drole').value.trim();d.off=[...ed.off].sort();if(!d.name)return toast('Введите имя и фамилию');
-    if(d.hours.some(h=>h&&h[1]<=h[0]))return toast('Конец работы должен быть позже начала');
+  if(t.id==='dsave'){if(!ready())return;const d=ed.d;d.name=$('#dname').value.trim();d.role=$('#drole').value.trim();d.off=[];d.ex={...ed.ex};d.cal=true;if(!d.name)return toast('Введите имя и фамилию');
     try{await saveSetWith(s=>{const i=s.doctors.findIndex(x=>x.id===d.id);i<0?s.doctors.push(d):s.doctors[i]=d});closeSheet();renderSettings();toast('Сохранено')}catch(er){fail(er)}return}
   if(t.id==='ddel'){if(!ready())return;if(!await ask(`Удалить «${ed.d.name}»? Его записи перестанут показываться в журнале.`,'Удалить'))return;const id=ed.d.id;try{await saveSetWith(s=>{s.doctors=s.doctors.filter(x=>x.id!==id)});closeSheet();renderSettings()}catch(er){fail(er)}return}
   if(t.id==='csave'){if(!ready())return;const off=[...ed.off].sort();try{await saveSetWith(s=>{s.closed=off});closeSheet();renderSettings();toast('Сохранено')}catch(er){fail(er)}return}
