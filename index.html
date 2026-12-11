@@ -555,7 +555,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   form.oldDate=a?a.date:null;
   if(form.patientId&&S.pats[form.patientId]){const p=S.pats[form.patientId];form.name=p.name;form.phone=p.phone||'';if(isNew)form.label=p.label||''}
   else if(a){form.name=pName(a);form.phone=pPhone(a)}
-  const g=st.step===10?10:15;let to='';for(let t=st.start;t<st.end;t+=g)to+=`<option value="${t}"${t===form.start?' selected':''}>${hm(t)}</option>`;
+  const g=5;let to='';for(let t=st.start;t<st.end;t+=g)to+=`<option value="${t}"${t===form.start?' selected':''}>${hm(t)}</option>`;
   if(form.start<st.start||form.start>=st.end||form.start%g)to=`<option value="${form.start}" selected>${hm(form.start)}</option>`+to;
   const dd=DUR.includes(form.dur)?DUR:[...DUR,form.dur].sort((x,y)=>x-y);
   openSheet(`<div class="shh"><h2>${isNew?'Новая запись':'Запись'}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
