@@ -222,7 +222,7 @@ const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filte
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
   const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off),ex:normEx(o.ex),...(o.cal?{cal:true}:{})})):[];
   const services=Array.isArray(s.services)?s.services.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color),icon:SVC_IC[o.icon]?o.icon:'tooth'})):DEF_SVC.map(o=>({...o}));
-  return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed),lastBackup:typeof s.lastBackup==='string'?s.lastBackup:''}};
+  return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed),lastBackup:typeof s.lastBackup==='string'?s.lastBackup:'',gcid:typeof s.gcid==='string'?s.gcid:'',gfolder:typeof s.gfolder==='string'?s.gfolder:''}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
 const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
 let draft=null;
@@ -261,17 +261,42 @@ const api={
 };
 const ready=()=>{if(S.mode==='wait'){toast('Подождите, идёт загрузка');return false}return true};
 const fail=e=>{console.error(e);const m=String(e&&(e.message||e)||'');toast(/paid|pay_method/.test(m)?'Для оплаты нужно выполнить SQL из инструкции':e&&(e.code==='42501'||/row-level security|permission/i.test(m))?'Нет прав на это действие':/fetch|network|Load failed/i.test(m)?'Нет связи с интернетом, не сохранено':'Не удалось сохранить, попробуйте ещё раз')};
-async function backup(){if(!isAdmin())return;const b=$('#bkdl'),bb=$('#bkbar .pill');[b,bb].forEach(x=>{if(x){x.disabled=true;x.textContent='Готовлю…'}});
-  try{const q=t=>fetchAll(()=>sb.from(t).select('*').eq('clinic_id',A.cid).order('id'));
+/* ---------- резервная копия (файл и Google Drive) ---------- */
+let gTok=null,gTokExp=0;
+function loadGis(){return new Promise((res,rej)=>{if(window.google&&google.accounts&&google.accounts.oauth2)return res();if(loadGis.p)return loadGis.p.then(res,rej);
+  const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;loadGis.p=new Promise((a,b)=>{sc.onload=a;sc.onerror=()=>{loadGis.p=null;b(new Error('Не удалось загрузить вход Google'))}});document.head.appendChild(sc);loadGis.p.then(res,rej)})}
+function getToken(){return new Promise((res,rej)=>{if(gTok&&Date.now()<gTokExp-60000)return res(gTok);
+  if(!(window.google&&google.accounts&&google.accounts.oauth2)){loadGis().catch(()=>{});return rej(new Error('gis-wait'))}
+  try{const c=google.accounts.oauth2.initTokenClient({client_id:S.set.gcid,scope:'https://www.googleapis.com/auth/drive.file',
+      callback:r=>{if(!r||r.error)return rej(new Error('Google: '+(r&&(r.error_description||r.error)||'нет доступа')));gTok=r.access_token;gTokExp=Date.now()+(+r.expires_in||3600)*1000;res(gTok)},
+      error_callback:e=>rej(new Error(e&&e.type==='popup_closed'?'Окно входа Google закрыто':'Google: '+(e&&e.type||'ошибка входа')))});
+    c.requestAccessToken()}catch(e){rej(e)}})}
+async function gapi(tok,url,opt={}){const r=await fetch(url,{...opt,headers:{...(opt.headers||{}),Authorization:'Bearer '+tok}});
+  if(r.status===401){gTok=null}if(!r.ok){let t='';try{t=(await r.text()).slice(0,300)}catch(_){}throw new Error('Google Drive '+r.status+(t?': '+t:''))}return r.status===204?null:r.json()}
+async function driveFolder(tok){const id=S.set.gfolder;
+  if(id){try{const f=await gapi(tok,'https://www.googleapis.com/drive/v3/files/'+encodeURIComponent(id)+'?fields=id,trashed');if(f&&!f.trashed)return id}catch(e){if(!/ 404/.test(e.message))throw e}}
+  const f=await gapi(tok,'https://www.googleapis.com/drive/v3/files?fields=id',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:'Mintu — резервные копии',mimeType:'application/vnd.google-apps.folder'})});
+  try{await saveSetWith(s=>{s.gfolder=f.id})}catch(e){console.warn(e)}return f.id}
+async function driveUpload(tok,name,text){const folder=await driveFolder(tok),bd='mintu'+Math.random().toString(36).slice(2);
+  const body=new Blob([`--${bd}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,JSON.stringify({name,parents:[folder],mimeType:'application/json'}),`\r\n--${bd}\r\nContent-Type: application/json\r\n\r\n`,text,`\r\n--${bd}--`]);
+  return gapi(tok,'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink',{method:'POST',headers:{'Content-Type':'multipart/related; boundary='+bd},body})}
+async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.gcid;
+  let tokP=null;if(toDrive){tokP=getToken();tokP.catch(()=>{})}
+  const btns=[$('#bkdl'),$('#bkdl2'),$('#bkloc')].filter(Boolean),lbl=btns.map(x=>x.textContent);btns.forEach(x=>{x.disabled=true;x.textContent='Готовлю…'});
+  try{let tok=null;if(tokP){try{tok=await tokP}catch(e){if(e.message==='gis-wait'){toast('Подключаю Google, нажмите кнопку ещё раз');return}throw e}}
+    const q=t=>fetchAll(()=>sb.from(t).select('*').eq('clinic_id',A.cid).order('id'));
     const[clinic,members,patients,appointments,plans]=await Promise.all([sb.from('clinics').select('*').eq('id',A.cid).single().then(ok),fetchAll(()=>sb.from('members').select('*').eq('clinic_id',A.cid).order('email')),q('patients'),q('appointments'),q('plans').catch(()=>[])]);
-    const data={app:'mintu',version:1,created:new Date().toISOString(),clinic,members,patients,appointments,plans};
-    const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download='mintu-kopija-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000);
+    const data={app:'mintu',version:1,created:new Date().toISOString(),clinic,members,patients,appointments,plans},text=JSON.stringify(data);
+    const name='mintu-kopija-'+today()+'-'+new Date().toTimeString().slice(0,5).replace(':','')+'.json';
+    const cnt=`пациентов ${patients.filter(p=>!p.deleted).length}, записей ${appointments.filter(x=>!x.deleted).length}`;
+    if(toDrive){await driveUpload(tok,name,text);toast('Копия сохранена в Google Drive: '+cnt)}
+    else{const url=URL.createObjectURL(new Blob([text],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000);toast('Копия скачана: '+cnt)}
     try{await saveSetWith(s=>{s.lastBackup=new Date().toISOString()})}catch(e){console.warn(e)}
-    toast(`Копия скачана: пациентов ${patients.filter(p=>!p.deleted).length}, записей ${appointments.filter(x=>!x.deleted).length}`);bkCheck();if(S.view==='settings')renderSettings()}
-  catch(e){fail(e)}finally{[b,bb].forEach(x=>{if(x){x.disabled=false;x.textContent='Скачать копию'}})}}
+    bkCheck();if(S.view==='settings')renderSettings()}
+  catch(e){console.error(e);toast(e.message&&/Google|Окно/.test(e.message)?e.message:'Не удалось сделать копию. '+(e.message||''))}
+  finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
-  el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} Скачайте и сохраните её в Google Drive.</span><button class="pill" id="bkdl2">Скачать копию</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
+  if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
 function note(t){$('#note').textContent=t||''}
 function subMonth(m){if(S.month===m||!A.cid)return;S.month=m;S.days={};S.sideCache={};
   loadMonth(m).then(d=>{if(S.month!==m)return;S.days=d;note('');render()}).catch(e=>{console.error(e);note('Не удалось загрузить записи. Проверьте интернет.')})}
@@ -471,7 +496,7 @@ function drawMoney(){const el=$('#mres');if(!el||!S.mrows)return;const rows=S.mr
   ${mine.length?`<div class="sec">По способу оплаты</div>${pmRows}<div class="sec">Оплаты</div>${list}`:'<div class="empty">У этого врача за выбранный период оплат нет.</div>'}`}
 
 /* ---------- settings ---------- */
-function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));const m=$('#main');const st=draft;
+function renderSettings(){if(S.set.gcid&&isAdmin())loadGis().catch(()=>{});if(!draft)draft=JSON.parse(JSON.stringify(S.set));const m=$('#main');const st=draft;
   const opts=(from,to,v)=>{let o='';for(let t=from;t<=to;t+=30)o+=`<option value="${t}"${t===v?' selected':''}>${hm(t)}</option>`;return o};
   const grp=(key,title,hint,ph)=>`<div class="sec">${title}</div><p class="muted" style="margin:-4px 0 10px">${hint}</p>`+st[key].map((x,i)=>`<div class="srow"><button class="sw" style="background:${col(x.color)}" data-color="${key}.${i}" aria-label="Цвет"></button>${key==='services'?`<button class="sw svsw" data-icon="${i}" aria-label="Значок">${svcIcon(x.icon,col(x.color))}</button>`:''}<input value="${esc(x.name)}" data-k="${key}.${i}" placeholder="${ph}"><button class="del" data-rm="${key}.${i}" aria-label="Удалить">×</button></div>`).join('')+`<button class="btn ghost" data-add="${key}">+ Добавить</button>`;
   const dl=S.set.doctors.map(d=>`<button class="pi" data-doced="${esc(d.id)}"><span class="av" style="background:${col(d.color)}">${esc(ini(d.name))}</span><div><b>${esc(d.name)}</b><small>${esc(d.role||'без специальности')} · ${esc(sched(d))}${d.off.filter(x=>x>=today()).length?' · выходных: '+d.off.filter(x=>x>=today()).length:''}</small></div><span class="muted">›</span></button>`).join('');
@@ -491,7 +516,9 @@ function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));cons
   <div class="sec">Часы журнала</div><p class="muted" style="margin:-4px 0 0">С какого и до какого времени показывать журнал. Часы каждого врача задаются в его карточке.</p><div class="row"><label class="f"><span>Начало</span><select data-n="start">${opts(300,840,st.start)}</select></label><label class="f"><span>Конец</span><select data-n="end">${opts(720,1410,st.end)}</select></label><label class="f"><span>Шаг журнала</span><select data-n="step"><option value="10"${st.step===10?' selected':''}>10 минут</option><option value="15"${st.step===15?' selected':''}>15 минут</option><option value="30"${st.step===30?' selected':''}>30 минут</option><option value="60"${st.step===60?' selected':''}>1 час</option></select></label></div>
   <div class="acts"><button class="btn" id="saveset">Сохранить настройки</button><button class="btn ghost" id="resetset">Отменить</button></div>
   ${acct}
-  <div class="sec">Резервная копия</div><p class="muted" style="margin:-4px 0 8px">Все пациенты, записи, оплаты, планы лечения и настройки одним файлом. Скачивайте раз в неделю и сохраняйте в Google Drive. ${S.set.lastBackup?'Последняя копия: '+dfmt(S.set.lastBackup.slice(0,10))+'.':'Копий ещё не было.'}</p><button class="btn ghost" id="bkdl">Скачать копию</button>
+  <div class="sec">Резервная копия</div><p class="muted" style="margin:-4px 0 8px">Все пациенты, записи, оплаты, планы лечения и настройки одним файлом. Скачивайте раз в неделю и сохраняйте в Google Drive. ${S.set.lastBackup?'Последняя копия: '+dfmt(S.set.lastBackup.slice(0,10))+'.':'Копий ещё не было.'}</p>
+  ${S.set.gcid?`<p class="muted" style="margin:0 0 8px">Копии сохраняются в Google Drive, папка «Mintu — резервные копии». При первом сохранении Google попросит войти и разрешить доступ.</p><div class="acts" style="margin-top:0;flex-wrap:wrap"><button class="btn" id="bkdl">Сохранить копию в Drive</button><button class="btn ghost" id="bkloc">Скачать на это устройство</button></div><button class="lnk" id="gcidchg" style="color:var(--acc);font-weight:700;min-height:40px;margin-top:4px">Изменить ключ Google</button>`
+  :`<div class="acts" style="margin-top:0"><button class="btn ghost" id="bkdl">Скачать копию</button></div><label class="f"><span>Ключ Google (Client ID), чтобы копии сразу сохранялись в Google Drive</span><div class="srow"><input id="gcid" placeholder="….apps.googleusercontent.com" autocomplete="off"><button class="btn ghost" id="gcidsave" style="flex:none">Сохранить</button></div></label>`}
   <div class="sec">Где хранятся данные</div><p class="muted">В защищённой базе в Евросоюзе (Supabase, Франкфурт). Каждая клиника видит только свои записи, изменения сразу видны на всех устройствах сотрудников.</p>
   <div class="brand"><span class="logo">${LOGO}<b style="color:var(--ink)">mintu</b></span><span>журнал записи</span></div></div>`;loadAccess()}
 function setDraft(path,val){const[k,i,f]=path.split('.');draft[k][+i][f||'name']=val}
@@ -694,6 +721,9 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(t.id==='plansbtn'&&isAdmin())return openPlansSheet();
   if(t.id==='bkdl'||t.id==='bkdl2')return backup();
+  if(t.id==='bkloc')return backup(true);
+  if(t.id==='gcidsave'){const v=$('#gcid').value.trim();if(!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(v))return toast('Ключ должен заканчиваться на .apps.googleusercontent.com');try{await saveSetWith(s=>{s.gcid=v});loadGis().catch(()=>{});renderSettings();bkCheck();toast('Ключ Google сохранён')}catch(er){fail(er)}return}
+  if(t.id==='gcidchg'){if(!await ask('Убрать ключ Google? Копии снова будут скачиваться файлом, пока не вставите новый ключ.','Убрать'))return;try{await saveSetWith(s=>{s.gcid='';s.gfolder=''});gTok=null;renderSettings();bkCheck()}catch(er){fail(er)}return}
   if(t.id==='bksn'){ls.set('bksnooze_'+A.cid,Date.now()+864e5);return bkCheck()}
   if(t.id==='arctog'){S.arcOpen=!S.arcOpen;return drawPlanList()}
   if(ds.dhd)return dayHours(ds.dhd);
