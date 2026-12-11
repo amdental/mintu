@@ -45,6 +45,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .ic svg,.pill svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #note{font-size:13px;padding:6px 14px;background:light-dark(#fff4d6,#3a2f10);color:light-dark(#6b4e00,#ffd98a)}
 #note:empty{display:none}
+#bkbar{display:flex;align-items:center;gap:10px;font-size:13.5px;padding:6px 14px;background:light-dark(#e4f6f0,#13302a);color:var(--ink)}#bkbar[hidden]{display:none}#bkbar span{flex:1}#bkbar .pill{min-height:32px;background:var(--acc);color:#fff}#bkbar .x{min-height:32px;padding:0 8px;color:var(--mute)}
 #main{flex:1;overflow:auto;position:relative;overscroll-behavior:contain}
 .grid{display:grid;grid-template-columns:48px repeat(var(--n),minmax(140px,1fr));min-width:100%}
 .dh{cursor:pointer;position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 4px 10px;text-align:center;border-bottom:1px solid var(--line2);display:flex;flex-direction:column;align-items:center;gap:4px;font-size:14px}
@@ -167,7 +168,7 @@ nav.tabs{padding:2px 0;margin-top:4px}nav.tabs button{flex-direction:row;gap:7px
 <body>
 <header class="top" id="top"><h1>Журнал записи</h1></header>
 <div id="auth" hidden><div class="lg-card" id="authc"></div></div>
-<div id="note">Загрузка…</div>
+<div id="note">Загрузка…</div><div id="bkbar" hidden></div>
 <div class="wrap" id="wrap"><div class="jw"><main id="main"></main><button class="fab" id="fab" aria-label="Новая запись"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div><aside id="side" aria-label="Календарь месяца"></aside></div>
 <div id="weekbar"></div>
 <nav class="tabs" id="tabs">
@@ -221,7 +222,7 @@ const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filte
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
   const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off),ex:normEx(o.ex),...(o.cal?{cal:true}:{})})):[];
   const services=Array.isArray(s.services)?s.services.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color),icon:SVC_IC[o.icon]?o.icon:'tooth'})):DEF_SVC.map(o=>({...o}));
-  return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed)}};
+  return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed),lastBackup:typeof s.lastBackup==='string'?s.lastBackup:''}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
 const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
 let draft=null;
@@ -260,6 +261,17 @@ const api={
 };
 const ready=()=>{if(S.mode==='wait'){toast('Подождите, идёт загрузка');return false}return true};
 const fail=e=>{console.error(e);const m=String(e&&(e.message||e)||'');toast(/paid|pay_method/.test(m)?'Для оплаты нужно выполнить SQL из инструкции':e&&(e.code==='42501'||/row-level security|permission/i.test(m))?'Нет прав на это действие':/fetch|network|Load failed/i.test(m)?'Нет связи с интернетом, не сохранено':'Не удалось сохранить, попробуйте ещё раз')};
+async function backup(){if(!isAdmin())return;const b=$('#bkdl'),bb=$('#bkbar .pill');[b,bb].forEach(x=>{if(x){x.disabled=true;x.textContent='Готовлю…'}});
+  try{const q=t=>fetchAll(()=>sb.from(t).select('*').eq('clinic_id',A.cid).order('id'));
+    const[clinic,members,patients,appointments,plans]=await Promise.all([sb.from('clinics').select('*').eq('id',A.cid).single().then(ok),fetchAll(()=>sb.from('members').select('*').eq('clinic_id',A.cid).order('email')),q('patients'),q('appointments'),q('plans').catch(()=>[])]);
+    const data={app:'mintu',version:1,created:new Date().toISOString(),clinic,members,patients,appointments,plans};
+    const blob=new Blob([JSON.stringify(data)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
+    a.href=url;a.download='mintu-kopija-'+today()+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove()},4000);
+    try{await saveSetWith(s=>{s.lastBackup=new Date().toISOString()})}catch(e){console.warn(e)}
+    toast(`Копия скачана: пациентов ${patients.filter(p=>!p.deleted).length}, записей ${appointments.filter(x=>!x.deleted).length}`);bkCheck();if(S.view==='settings')renderSettings()}
+  catch(e){fail(e)}finally{[b,bb].forEach(x=>{if(x){x.disabled=false;x.textContent='Скачать копию'}})}}
+function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
+  el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} Скачайте и сохраните её в Google Drive.</span><button class="pill" id="bkdl2">Скачать копию</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
 function note(t){$('#note').textContent=t||''}
 function subMonth(m){if(S.month===m||!A.cid)return;S.month=m;S.days={};S.sideCache={};
   loadMonth(m).then(d=>{if(S.month!==m)return;S.days=d;note('');render()}).catch(e=>{console.error(e);note('Не удалось загрузить записи. Проверьте интернет.')})}
@@ -368,7 +380,7 @@ function setDate(k){S.date=k;S.scrolled=null;subMonth(k.slice(0,7));render()}
 
 /* ---------- render ---------- */
 const ICAL='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
-function render(){
+function render(){bkCheck();
   const d=pk(S.date),isJ=S.view==='journal';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.view));
   $('#fab').hidden=S.view==='settings'||S.view==='money';$('[data-tab=money]').hidden=!isAdmin();
@@ -479,6 +491,7 @@ function renderSettings(){if(!draft)draft=JSON.parse(JSON.stringify(S.set));cons
   <div class="sec">Часы журнала</div><p class="muted" style="margin:-4px 0 0">С какого и до какого времени показывать журнал. Часы каждого врача задаются в его карточке.</p><div class="row"><label class="f"><span>Начало</span><select data-n="start">${opts(300,840,st.start)}</select></label><label class="f"><span>Конец</span><select data-n="end">${opts(720,1410,st.end)}</select></label><label class="f"><span>Шаг журнала</span><select data-n="step"><option value="10"${st.step===10?' selected':''}>10 минут</option><option value="15"${st.step===15?' selected':''}>15 минут</option><option value="30"${st.step===30?' selected':''}>30 минут</option><option value="60"${st.step===60?' selected':''}>1 час</option></select></label></div>
   <div class="acts"><button class="btn" id="saveset">Сохранить настройки</button><button class="btn ghost" id="resetset">Отменить</button></div>
   ${acct}
+  <div class="sec">Резервная копия</div><p class="muted" style="margin:-4px 0 8px">Все пациенты, записи, оплаты, планы лечения и настройки одним файлом. Скачивайте раз в неделю и сохраняйте в Google Drive. ${S.set.lastBackup?'Последняя копия: '+dfmt(S.set.lastBackup.slice(0,10))+'.':'Копий ещё не было.'}</p><button class="btn ghost" id="bkdl">Скачать копию</button>
   <div class="sec">Где хранятся данные</div><p class="muted">В защищённой базе в Евросоюзе (Supabase, Франкфурт). Каждая клиника видит только свои записи, изменения сразу видны на всех устройствах сотрудников.</p>
   <div class="brand"><span class="logo">${LOGO}<b style="color:var(--ink)">mintu</b></span><span>журнал записи</span></div></div>`;loadAccess()}
 function setDraft(path,val){const[k,i,f]=path.split('.');draft[k][+i][f||'name']=val}
@@ -680,6 +693,8 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(t.id==='plansbtn'&&isAdmin())return openPlansSheet();
+  if(t.id==='bkdl'||t.id==='bkdl2')return backup();
+  if(t.id==='bksn'){ls.set('bksnooze_'+A.cid,Date.now()+864e5);return bkCheck()}
   if(t.id==='arctog'){S.arcOpen=!S.arcOpen;return drawPlanList()}
   if(ds.dhd)return dayHours(ds.dhd);
   if(ds.dhday){closeSheet();return dayHours(ds.dhday)}
