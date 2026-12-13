@@ -448,9 +448,9 @@ function renderPatients(){const m=$('#main');
   const arr=match(S.q,500);
   $('#plist').innerHTML=arr.length?arr.map(p=>{const l=byId(S.set.labels,p.label);return`<button class="pi" data-pat="${esc(p.id)}"><span class="av" style="background:${l?col(l.color):'#d3d8dd'}">${esc(ini(p.name))}</span><div><b>${esc(p.name)}</b><small>${esc(p.phone||'без телефона')}${l?' · '+esc(l.name):''}</small></div></button>`}).join('')+`<p class="muted">Всего пациентов: ${Object.keys(S.pats).length}</p>`
     :`<div class="empty">${S.q?'Никого не нашли.':'Пациентов пока нет. Они появятся, когда вы добавите первую запись, или нажмите «+ Новый».'}</div>`}
-const fastIds=()=>[...S.set.labels,...S.set.statuses].filter(x=>/быстр/i.test(x.name)).map(x=>x.id);
+const fastIds=()=>[...S.set.labels,...S.set.statuses].filter(x=>/раньше|быстр/i.test(x.name)).map(x=>x.id);
 async function openFast(){const ids=fastIds();openSheet(`<div class="shh"><h2>Желает попасть быстрее</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><div id="fastl"><p class="muted">Загрузка…</p></div>`);
-  if(!ids.length)return $('#fastl').innerHTML='<p class="muted">Нет метки или статуса со словом «быстрее». Добавьте метку «Желает попасть быстрее» в Настройках и отмечайте ею пациентов.</p>';
+  if(!ids.length)return $('#fastl').innerHTML='<p class="muted">Нет метки «Желает попасть раньше». Добавьте её в Настройках и отмечайте ею пациентов.</p>';
   try{const pick='id,day,start_min,doctor,patient_id,label,status,name';
     const[byL,byS]=await Promise.all([fetchAll(()=>sb.from('appointments').select(pick).eq('clinic_id',A.cid).eq('deleted',false).in('label',ids).order('id')),fetchAll(()=>sb.from('appointments').select(pick).eq('clinic_id',A.cid).eq('deleted',false).in('status',ids).order('id'))]);
     const pids=new Set(Object.values(S.pats).filter(p=>p&&ids.includes(p.label)).map(p=>p.id));[...byL,...byS].forEach(r=>{if(r.patient_id)pids.add(r.patient_id)});
