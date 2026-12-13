@@ -45,6 +45,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .ic svg,.pill svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #note{font-size:13px;padding:6px 14px;background:light-dark(#fff4d6,#3a2f10);color:light-dark(#6b4e00,#ffd98a)}
 #note:empty{display:none}
+.fastr{border-bottom:1px solid var(--line);padding:8px 0}.fastn{display:flex;gap:10px;align-items:baseline;width:100%;text-align:left;min-height:32px;flex-wrap:wrap}.fastn b{font-weight:700}.fph{color:var(--acc);font-size:14px}.fastd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13.5px;color:var(--mute);margin-top:2px}.fastd b{color:var(--ink);font-weight:600}.fastd .chip{min-height:32px;font-size:13px;padding:0 10px}
 #bkbar{display:flex;align-items:center;gap:10px;font-size:13.5px;padding:6px 14px;background:light-dark(#e4f6f0,#13302a);color:var(--ink)}#bkbar[hidden]{display:none}#bkbar span{flex:1}#bkbar .pill{min-height:32px;background:var(--acc);color:#fff}#bkbar .x{min-height:32px;padding:0 8px;color:var(--mute)}
 #main{flex:1;overflow:auto;position:relative;overscroll-behavior:contain}
 .grid{display:grid;grid-template-columns:48px repeat(var(--n),minmax(140px,1fr));min-width:100%}
@@ -443,10 +444,28 @@ function renderJournal(){
   if(S.scrolled!==S.date){S.scrolled=S.date;const first=list.length?Math.min(...list.map(a=>a.start)):st.start;const target=showNow?nowM-60:first-15;m.scrollTop=Math.max(0,px(target))}
 }
 function renderPatients(){const m=$('#main');
-  if(!m.querySelector('#pq')){m.scrollTop=0;m.innerHTML=`<div class="list"><div class="search"><input id="pq" type="search" placeholder="Поиск по имени или телефону" autocomplete="off"><button class="btn" id="newpat" style="flex:none">+ Новый</button></div>${isAdmin()?'<button class="btn ghost" id="plansbtn" style="margin-top:8px;min-height:40px">Планы лечения</button>':''}<div id="plist"></div></div>`;$('#pq').value=S.q}
+  if(!m.querySelector('#pq')){m.scrollTop=0;m.innerHTML=`<div class="list"><div class="search"><input id="pq" type="search" placeholder="Поиск по имени или телефону" autocomplete="off"><button class="btn" id="newpat" style="flex:none">+ Новый</button></div><div class="acts" style="margin-top:8px;justify-content:flex-start;flex-wrap:wrap">${isAdmin()?'<button class="btn ghost" id="plansbtn" style="min-height:40px;flex:none">Планы лечения</button>':''}<button class="btn ghost" id="fastbtn" style="min-height:40px;flex:none">Желает попасть быстрее</button></div><div id="plist"></div></div>`;$('#pq').value=S.q}
   const arr=match(S.q,500);
   $('#plist').innerHTML=arr.length?arr.map(p=>{const l=byId(S.set.labels,p.label);return`<button class="pi" data-pat="${esc(p.id)}"><span class="av" style="background:${l?col(l.color):'#d3d8dd'}">${esc(ini(p.name))}</span><div><b>${esc(p.name)}</b><small>${esc(p.phone||'без телефона')}${l?' · '+esc(l.name):''}</small></div></button>`}).join('')+`<p class="muted">Всего пациентов: ${Object.keys(S.pats).length}</p>`
     :`<div class="empty">${S.q?'Никого не нашли.':'Пациентов пока нет. Они появятся, когда вы добавите первую запись, или нажмите «+ Новый».'}</div>`}
+const fastIds=()=>[...S.set.labels,...S.set.statuses].filter(x=>/быстр/i.test(x.name)).map(x=>x.id);
+async function openFast(){const ids=fastIds();openSheet(`<div class="shh"><h2>Желает попасть быстрее</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><div id="fastl"><p class="muted">Загрузка…</p></div>`);
+  if(!ids.length)return $('#fastl').innerHTML='<p class="muted">Нет метки или статуса со словом «быстрее». Добавьте метку «Желает попасть быстрее» в Настройках и отмечайте ею пациентов.</p>';
+  try{const pick='id,day,start_min,doctor,patient_id,label,status,name';
+    const[byL,byS]=await Promise.all([fetchAll(()=>sb.from('appointments').select(pick).eq('clinic_id',A.cid).eq('deleted',false).in('label',ids).order('id')),fetchAll(()=>sb.from('appointments').select(pick).eq('clinic_id',A.cid).eq('deleted',false).in('status',ids).order('id'))]);
+    const pids=new Set(Object.values(S.pats).filter(p=>p&&ids.includes(p.label)).map(p=>p.id));[...byL,...byS].forEach(r=>{if(r.patient_id)pids.add(r.patient_id)});
+    const arr=[...pids].filter(id=>S.pats[id]);let ap=[];
+    for(let i=0;i<arr.length;i+=150){const part=arr.slice(i,i+150);ap=ap.concat(await fetchAll(()=>sb.from('appointments').select(pick).eq('clinic_id',A.cid).eq('deleted',false).in('patient_id',part).order('id')))}
+    const td=today(),rows=arr.map(id=>{const mine=ap.filter(r=>r.patient_id===id).sort((a,b)=>(a.day+pad(a.start_min)).localeCompare(b.day+pad(b.start_min)));
+      const past=mine.filter(r=>r.day<=td),next=mine.find(r=>r.day>=td),last=past[past.length-1]||mine[mine.length-1];return{p:S.pats[id],last,next,hadPast:past.length>0}})
+      .sort((a,b)=>((a.next&&a.next.day)||'9').localeCompare((b.next&&b.next.day)||'9')||String(a.p.name).localeCompare(String(b.p.name),'ru'));
+    const el=$('#fastl');if(!el)return;
+    const dn=id=>{const d=byId(docs(),id);return d?d.name:''},dd=r=>{const d=pk(r.day);return d.getDate()+' '+MONG[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'')+', '+hm(+r.start_min)};
+    el.innerHTML=rows.length?`<p class="muted" style="margin:4px 0 6px">Всего: ${rows.length}. Нажмите на дату, чтобы открыть журнал на этот день.</p>`+rows.map(({p,last,next,hadPast})=>`<div class="fastr"><button class="fastn" data-pat="${esc(p.id)}"><b>${esc(p.name)}</b>${p.phone?`<a href="tel:${esc(String(p.phone).replace(/[^\d+]/g,''))}" class="fph">${esc(p.phone)}</a>`:''}</button>
+      <div class="fastd">${last?`<span>${hadPast?'Последний врач':'Врач'}: <b>${esc(dn(last.doctor)||'—')}</b></span>`:'<span>Визитов ещё не было</span>'}
+      ${next?`<button class="chip" data-go="${esc(next.day)}">Записан: ${esc(dd(next))}</button>`:''}${last&&(!next||last.id!==next.id)?`<button class="chip" data-go="${esc(last.day)}">Был: ${esc(dd(last))}</button>`:''}</div></div>`).join('')
+      :'<p class="muted">Сейчас таких пациентов нет.</p>'}
+  catch(e){console.error(e);const el=$('#fastl');if(el)el.innerHTML='<p class="muted">Не удалось загрузить. Проверьте интернет.</p>'}}
 function openPlansSheet(){S.plq='';openSheet(`<div class="shh"><h2>Планы лечения</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><input id="plq" type="search" placeholder="Поиск пациента" autocomplete="off" style="margin-top:6px"><div id="planl"><p class="muted">Загрузка…</p></div>`);loadPlanPays()}
 async function loadPlanPays(){const el=()=>$('#planl');if(el())el().innerHTML='<p class="muted">Загрузка…</p>';
   try{const[rows,pl]=await Promise.all([fetchAll(()=>sb.from('appointments').select('id,plan_id,paid').eq('clinic_id',A.cid).eq('deleted',false).neq('plan_id','').not('paid','is',null).order('id')),loadPlans()]);
@@ -473,6 +492,7 @@ function renderMoney(){const m=$('#main');const td=today();if(!S.mf)S.mf=S.mt=td
   m.innerHTML=`<div class="list"><div class="chips" style="margin-top:10px">${pr('Сегодня',td,td)}${pr('Вчера',y,y)}${pr('Эта неделя',mon,td)}${pr('Этот месяц',m1,td)}${pr('Прошлый месяц',pf,pl)}</div>
   <div class="row"><label class="f"><span>С даты</span><input type="date" id="mf" value="${S.mf}"></label><label class="f"><span>По дату</span><input type="date" id="mt" value="${S.mt}"></label></div>
   <div id="mres"><p class="muted">Загрузка…</p></div></div>`;loadMoney()}
+const dtm=ms=>{const d=new Date(ms);return d.getDate()+' '+MONG[d.getMonth()]+' '+d.getFullYear()+', '+d.getHours()+':'+pad(d.getMinutes())};
 const dfmt=k=>{const d=pk(k);return d.getDate()+' '+MONG[d.getMonth()]+(d.getFullYear()!==new Date().getFullYear()?' '+d.getFullYear():'')};
 async function loadMoney(){const f=S.mf,t=S.mt,el=()=>$('#mres');let rows;
   try{rows=await fetchAll(()=>sb.from('appointments').select('id,day,start_min,doctor,name,patient_id,paid,pay_method').eq('clinic_id',A.cid).eq('deleted',false).gte('day',f).lte('day',t).not('paid','is',null).order('day').order('start_min').order('id'))}
@@ -617,6 +637,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Комментарий к визиту</span><textarea id="fcom">${esc(form.comment)}</textarea></label>
   ${isAdmin()?`<label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
+  ${isNew?'':`<p class="muted" style="font-size:12.5px;margin:12px 0 0">${form.created?'Создана: '+esc(dtm(form.created)):''}${form.updated&&Math.abs(form.updated-form.created)>60000?' · Изменена: '+esc(dtm(form.updated)):''}</p>`}
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div>`);
   showSel();drawPlanSel()}
 function drawPlanSel(){const w=$('#fplanw');if(!w||!form||!isAdmin())return;const pl=form.patientId?patPlans(form.patientId):[];
@@ -720,6 +741,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.classList.contains('ap'))return openAppt(dayAppts(S.date).find(a=>a.id===ds.id));
   if(t.classList.contains('col')){const r=t.getBoundingClientRect(),H=rowH(S.set.step);const slot=Math.floor((e.clientY-r.top)/H);let s=S.set.start+slot*S.set.step;return openAppt(null,{doctor:ds.doc,start:s})}
   if(t.id==='plansbtn'&&isAdmin())return openPlansSheet();
+  if(t.id==='fastbtn')return openFast();
   if(t.id==='bkdl'||t.id==='bkdl2')return backup();
   if(t.id==='bkloc')return backup(true);
   if(t.id==='gcidsave'){const v=$('#gcid').value.trim();if(!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(v))return toast('Ключ должен заканчиваться на .apps.googleusercontent.com');try{await saveSetWith(s=>{s.gcid=v});loadGis().catch(()=>{});renderSettings();bkCheck();toast('Ключ Google сохранён')}catch(er){fail(er)}return}
