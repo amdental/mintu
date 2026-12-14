@@ -215,6 +215,8 @@ const SVC_IC={
 const svcIcon=(k,c)=>`<svg viewBox="0 0 24 24" fill="none" stroke="${c||'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SVC_IC[k]||SVC_IC.tooth}</svg>`;
 const DEF_SVC=[{id:'consult',name:'Консультация',color:'#6c7ee8',icon:'consult'},{id:'extract',name:'Удаление',color:'#e0574f',icon:'extract'},{id:'treat',name:'Лечение',color:'#18a77d',icon:'treat'},{id:'implant',name:'Имплантация',color:'#0f8f78',icon:'implant'},{id:'canal',name:'Каналы',color:'#f2994a',icon:'canal'},{id:'hygiene',name:'Гигиена',color:'#2bb3d1',icon:'hygiene'},{id:'prosth',name:'Протезирование',color:'#a06cd5',icon:'crown'}];
 const DEF={doctors:[],statuses:[{id:'wait',name:'Ожидается',color:'#8a94a6'},{id:'conf',name:'Подтвердил',color:'#3d7fe0'},{id:'came',name:'Пришёл',color:'#18a77d'},{id:'no',name:'Не пришёл',color:'#e0574f'}],labels:[{id:'adult',name:'Взрослый',color:'#b9c6ff'},{id:'child',name:'Ребёнок',color:'#ffd59e'},{id:'teen',name:'Подросток',color:'#a6dcb8'}],start:480,end:1200,step:15};
+const SMS_TPL='Atgadinajums: {дата} plkst. {время} vizite pie {врач}, {клиника}. Ja nevarat ierasties, ludzu zvaniet {телефон}.';
+const normSms=o=>{o=o&&typeof o==='object'?o:{};return{on:!!o.on,sender:String(o.sender||'').slice(0,11),phone:String(o.phone||'').slice(0,30),name:String(o.name||'').slice(0,60),tpl:String(o.tpl||SMS_TPL).slice(0,480),hour:Number.isInteger(o.hour)&&o.hour>=7&&o.hour<=20?o.hour:10,days:[1,2].includes(o.days)?o.days:1,translit:o.translit!==false,channel:o.channel==='wa'?'wa':'sms',wa_from:String(o.wa_from||'').slice(0,20),wa_tpl:String(o.wa_tpl||'').replace(/\D/g,'').slice(0,9)}};
 const ls={get(k,d){try{const v=localStorage.getItem('zj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('zj_'+k,JSON.stringify(v))}catch(e){}}};
 const dates=x=>Array.isArray(x)?[...new Set(x.filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))].sort():[];
 const normH=(h,st,en)=>Array.isArray(h)&&h.length===7?h.map(x=>Array.isArray(x)&&x.length===2&&+x[1]>+x[0]?[+x[0],+x[1]]:null):Array(7).fill(0).map(()=>[st,en]);
@@ -223,7 +225,7 @@ const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filte
   const st=Number.isFinite(s.start)?s.start:480,en=Number.isFinite(s.end)?s.end:1200;
   const doctors=Array.isArray(s.doctors)?s.doctors.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),role:String(o.role||''),color:col(o.color),hours:normH(o.hours,st,en),off:dates(o.off),ex:normEx(o.ex),...(o.cal?{cal:true}:{})})):[];
   const services=Array.isArray(s.services)?s.services.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color),icon:SVC_IC[o.icon]?o.icon:'tooth'})):DEF_SVC.map(o=>({...o}));
-  return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed),lastBackup:typeof s.lastBackup==='string'?s.lastBackup:'',gcid:typeof s.gcid==='string'?s.gcid:'',gfolder:typeof s.gfolder==='string'?s.gfolder:''}};
+  return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed),lastBackup:typeof s.lastBackup==='string'?s.lastBackup:'',gcid:typeof s.gcid==='string'?s.gcid:'',gfolder:typeof s.gfolder==='string'?s.gfolder:'',sms:normSms(s.sms)}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
 const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
 let draft=null;
@@ -298,7 +300,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612140941';
+const APP_V='202612141120';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -543,8 +545,40 @@ function renderSettings(){if(S.set.gcid&&isAdmin())loadGis().catch(()=>{});if(!d
   <div class="sec">Резервная копия</div><p class="muted" style="margin:-4px 0 8px">Все пациенты, записи, оплаты, планы лечения и настройки одним файлом. Скачивайте раз в неделю и сохраняйте в Google Drive. ${S.set.lastBackup?'Последняя копия: '+dfmt(S.set.lastBackup.slice(0,10))+'.':'Копий ещё не было.'}</p>
   ${S.set.gcid?`<p class="muted" style="margin:0 0 8px">Копии сохраняются в Google Drive, папка «Mintu — резервные копии». При первом сохранении Google попросит войти и разрешить доступ.</p><div class="acts" style="margin-top:0;flex-wrap:wrap"><button class="btn" id="bkdl">Сохранить копию в Drive</button><button class="btn ghost" id="bkloc">Скачать на это устройство</button></div><button class="lnk" id="gcidchg" style="color:var(--acc);font-weight:700;min-height:40px;margin-top:4px">Изменить ключ Google</button>`
   :`<div class="acts" style="margin-top:0"><button class="btn ghost" id="bkdl">Скачать копию</button></div><label class="f"><span>Ключ Google (Client ID), чтобы копии сразу сохранялись в Google Drive</span><div class="srow"><input id="gcid" placeholder="….apps.googleusercontent.com" autocomplete="off"><button class="btn ghost" id="gcidsave" style="flex:none">Сохранить</button></div></label>`}
+  <div class="sec">Напоминания пациентам (СМС, WhatsApp)</div><div id="smsbox"><p class="muted">Загрузка…</p></div>
   <div class="sec">Где хранятся данные</div><p class="muted">В защищённой базе в Евросоюзе (Supabase, Франкфурт). Каждая клиника видит только свои записи, изменения сразу видны на всех устройствах сотрудников.</p>
-  <div class="brand"><span class="logo">${LOGO}<b style="color:var(--ink)">mintu</b></span><span>журнал записи</span></div></div>`;loadAccess()}
+  <div class="brand"><span class="logo">${LOGO}<b style="color:var(--ink)">mintu</b></span><span>журнал записи</span></div></div>`;loadAccess();loadSms()}
+/* ---------- СМС ---------- */
+const LV_TR={'ā':'a','č':'c','ē':'e','ģ':'g','ī':'i','ķ':'k','ļ':'l','ņ':'n','š':'s','ū':'u','ž':'z','Ā':'A','Č':'C','Ē':'E','Ģ':'G','Ī':'I','Ķ':'K','Ļ':'L','Ņ':'N','Š':'S','Ū':'U','Ž':'Z'};
+function smsSample(o){const d=pk(addDays(today(),o.days||1)),doc=(docs()[0]||{}).name||'Dr. Ozols';
+  let t=(o.tpl||SMS_TPL).split('{имя}').join('Anna Berzina').split('{дата}').join(pad(d.getDate())+'.'+pad(d.getMonth()+1)).split('{время}').join('10:00').split('{врач}').join(doc).split('{клиника}').join(o.name||A.name||'').split('{телефон}').join(o.phone||'').replace(/\s+/g,' ').trim();
+  if(o.translit)t=t.replace(/[āčēģīķļņšūžĀČĒĢĪĶĻŅŠŪŽ]/g,c=>LV_TR[c]);
+  const uni=/[^\x20-\x7E\n]/.test(t),n=t.length,parts=uni?(n<=70?1:Math.ceil(n/67)):(n<=160?1:Math.ceil(n/153));return{t,n,uni,parts}}
+function smsForm(){return normSms({on:$('#smson').checked,sender:$('#smssnd').value.trim(),phone:$('#smsph').value.trim(),name:$('#smsnm').value.trim(),tpl:$('#smstpl').value.trim(),hour:+$('#smshr').value,days:+$('#smsdays').value,translit:$('#smstr').checked,channel:$('#smsch').value,wa_from:$('#smswaf').value.trim(),wa_tpl:$('#smswat').value.trim()})}
+function smsPrev(){const el=$('#smsprev');if(!el)return;const wa=$('#smsch').value==='wa';$('#smswa').hidden=!wa;$('#smssm').hidden=wa;const r=smsSample(smsForm());el.innerHTML=`<b style="color:var(--ink)">Пример:</b> ${esc(r.t)}<br><span style="color:${r.parts>1?'#e0574f':'inherit'}">${r.n} знаков · ${r.parts===1?'1 СМС':r.parts+' СМС за каждое напоминание'}${r.uni?' · есть особые буквы (ā, ё, кириллица), поэтому в одной СМС только 70 знаков':''}</span>`}
+const SMS_ST={sent:'Отправлена',queued:'Отправляется',error:'Ошибка',skipped:'Пропущена'};
+async function loadSms(){const el=$('#smsbox');if(!el||!isAdmin())return;const o=S.set.sms||normSms();
+  let ready=false,log=[];try{[ready,log]=await Promise.all([sb.rpc('sms_ready').then(ok),sb.from('sms_log').select('*').eq('clinic_id',A.cid).order('created_at',{ascending:false}).limit(15).then(ok)])}
+  catch(e){console.warn('sms',e.message);el.innerHTML='<p class="muted">СМС ещё не подключены: в базе не выполнен SQL из файла sms.sql.</p>';return}
+  if(!$('#smsbox'))return;let ho='';for(let h=7;h<=20;h++)ho+=`<option value="${h}"${h===o.hour?' selected':''}>в ${h}:00</option>`;
+  el.innerHTML=`<p class="muted" style="margin:-4px 0 8px">Пациент получает напоминание накануне визита по СМС или в WhatsApp. Отправляет база сама, даже если Mintu никто не открыл. Сообщения оплачиваются в Brevo.</p>
+  ${ready?'':'<p style="margin:0 0 8px;color:#e0574f;font-weight:600">Ключ Brevo ещё не добавлен, поэтому сообщения не уходят.</p>'}
+  <label class="srow" style="gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="smson" style="width:22px;min-height:22px;flex:none"${o.on?' checked':''}><b>Отправлять напоминания</b></label>
+  <label class="f"><span>Как отправлять</span><select id="smsch"><option value="sms"${o.channel==='sms'?' selected':''}>СМС</option><option value="wa"${o.channel==='wa'?' selected':''}>WhatsApp</option></select></label>
+  <div class="row"><label class="f"><span>Телефон клиники в тексте</span><input id="smsph" type="tel" value="${esc(o.phone)}" placeholder="+371 …" autocomplete="off"></label></div>
+  <div class="row"><label class="f"><span>Название в тексте</span><input id="smsnm" value="${esc(o.name)}" placeholder="${esc(A.name||'')}" autocomplete="off"></label><label class="f"><span>Когда</span><select id="smshr">${ho}</select></label><label class="f"><span>За сколько</span><select id="smsdays"><option value="1"${o.days===1?' selected':''}>за 1 день</option><option value="2"${o.days===2?' selected':''}>за 2 дня</option></select></label></div>
+  <div id="smswa" hidden><div class="row"><label class="f"><span>Номер WhatsApp клиники в Brevo</span><input id="smswaf" type="tel" value="${esc(o.wa_from)}" placeholder="+371 …" autocomplete="off"></label><label class="f"><span>ID шаблона в Brevo</span><input id="smswat" inputmode="numeric" value="${esc(o.wa_tpl)}" placeholder="например 12" autocomplete="off"></label></div>
+  <p class="muted" style="margin:0 0 8px">Текст WhatsApp пишется в Brevo как шаблон и проходит проверку Meta (категория Utility). Переменные в шаблоне: <b>{{ params.name }}</b> имя, <b>{{ params.date }}</b> дата, <b>{{ params.time }}</b> время, <b>{{ params.doctor }}</b> врач, <b>{{ params.clinic }}</b> клиника, <b>{{ params.phone }}</b> телефон клиники.</p></div>
+  <div id="smssm"><label class="f"><span>Имя отправителя СМС (до 11 латинских букв)</span><input id="smssnd" maxlength="11" value="${esc(o.sender)}" placeholder="AMDental" autocomplete="off"></label>
+  <label class="f"><span>Текст СМС. Вместо слов в скобках подставится: {имя} {дата} {время} {врач} {клиника} {телефон}</span><textarea id="smstpl" rows="4" maxlength="480">${esc(o.tpl)}</textarea></label>
+  <label class="srow" style="gap:10px;align-items:center;min-height:44px"><input type="checkbox" id="smstr" style="width:22px;min-height:22px;flex:none"${o.translit?' checked':''}><span>Писать латышские буквы без значков (ā → a), так СМС вдвое длиннее за ту же цену</span></label>
+  <p class="muted" id="smsprev" style="margin:4px 0 8px"></p></div>
+  <div class="acts" style="margin-top:0"><button class="btn" id="smssave">Сохранить напоминания</button></div>
+  <label class="f"><span>Пробное сообщение на свой номер (после сохранения)</span><div class="srow"><input id="smstn" type="tel" placeholder="+371 2…" autocomplete="off"><button class="btn ghost" id="smstest" style="flex:none">Отправить</button></div></label>
+  <div class="sec" style="font-size:14px">Последние сообщения</div>${log.length?log.map(x=>`<div class="mrow"><div><b>${x.channel==='wa'?'WhatsApp':'СМС'} · ${esc(x.kind==='test'?'пробное':x.day?dfmt(x.day):'')} · ${esc(x.phone||'без номера')}</b><small>${esc(SMS_ST[x.status]||x.status)}${x.error?': '+esc(smsErr(x.error)):''} · ${esc(dtm(Date.parse(x.created_at)))}</small></div></div>`).join(''):'<p class="muted">Пока не было.</p>'}`;smsPrev()}
+async function smsLine(id){try{const r=ok(await sb.from('sms_log').select('*').eq('clinic_id',A.cid).eq('appt_id',id).eq('day',form.date).eq('kind','remind').order('created_at',{ascending:false}).limit(1));const el=$('#fsms');if(!el||!form||form.id!==id||!r.length)return;const x=r[0];
+  const nm=x.channel==='wa'?'WhatsApp':'СМС';el.textContent=x.status==='sent'?nm+'-напоминание отправлено '+dtm(Date.parse(x.created_at)):x.status==='skipped'?'Напоминание не отправлено: '+x.error.toLowerCase():x.status==='error'?nm+' не ушло: '+smsErr(x.error):nm+' отправляется'}catch(e){}}
+function smsErr(e){if(/credit|insufficient|not enough/i.test(e))return'в Brevo закончились СМС, пополните';if(/unauthor|api.?key|key not found/i.test(e))return'неверный ключ Brevo';if(/template/i.test(e))return'шаблон WhatsApp не найден или не одобрен';if(/sender/i.test(e))return'отправитель не принят';return e.length>120?e.slice(0,120)+'…':e}
 function setDraft(path,val){const[k,i,f]=path.split('.');draft[k][+i][f||'name']=val}
 
 /* ---------- sheets ---------- */
@@ -648,9 +682,10 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   ${isAdmin()?`<label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
-  ${isNew?'':`<p class="muted" style="font-size:12.5px;margin:12px 0 0">${form.created?'Создана: '+esc(dtm(form.created)):''}${form.updated&&Math.abs(form.updated-form.created)>60000?' · Изменена: '+esc(dtm(form.updated)):''}</p>`}
+  ${isNew?'':`<p class="muted" id="fsms" style="font-size:12.5px;margin:12px 0 0"></p><p class="muted" style="font-size:12.5px;margin:4px 0 0">${form.created?'Создана: '+esc(dtm(form.created)):''}${form.updated&&Math.abs(form.updated-form.created)>60000?' · Изменена: '+esc(dtm(form.updated)):''}</p>`}
   </div>
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div></div>`);
+  if(!isNew)smsLine(form.id);
   showSel();drawPlanSel()}
 function drawPlanSel(){const w=$('#fplanw');if(!w||!form||!isAdmin())return;const pl=form.patientId?patPlans(form.patientId):[];
   if(!pl.length){w.innerHTML='';return}if(form.planId===undefined)form.planId=pl[0].id;
@@ -764,6 +799,11 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='fastbtn')return openFast();
   if(t.id==='bkdl'||t.id==='bkdl2')return backup();
   if(t.id==='bkloc')return backup(true);
+  if(t.id==='smssave'){const o=smsForm();if(o.on&&o.channel==='wa'&&(!o.wa_tpl||o.wa_from.replace(/\D/g,'').length<8))return toast('Для WhatsApp впишите номер и ID шаблона из Brevo');if(o.on&&o.channel==='sms'&&!/^(?=.*[A-Za-z])[A-Za-z0-9 .&-]{2,11}$/.test(o.sender))return toast('Имя отправителя: от 2 до 11 латинских букв или цифр');
+    t.disabled=true;try{await saveSetWith(s=>{s.sms=o});toast(o.on?(o.channel==='wa'?'Напоминания в WhatsApp включены':'СМС-напоминания включены'):'Настройки СМС сохранены');loadSms()}catch(er){fail(er)}t.disabled=false;return}
+  if(t.id==='smstest'){const v=$('#smstn').value.trim();if(!v)return toast('Впишите номер');t.disabled=true;
+    try{await sb.rpc('sms_test',{p_clinic:A.cid,p_phone:v}).then(ok);toast('Пробное сообщение отправляется');setTimeout(loadSms,4000);setTimeout(loadSms,70000)}
+    catch(er){toast(/bad phone/.test(er.message)?'Нужен мобильный номер, например +371 2…':/test limit/.test(er.message)?'Не больше 5 пробных СМС в час':'Не удалось: '+er.message)}t.disabled=false;return}
   if(t.id==='gcidsave'){const v=$('#gcid').value.trim();if(!/^[\w.-]+\.apps\.googleusercontent\.com$/.test(v))return toast('Ключ должен заканчиваться на .apps.googleusercontent.com');try{await saveSetWith(s=>{s.gcid=v});loadGis().catch(()=>{});renderSettings();bkCheck();toast('Ключ Google сохранён')}catch(er){fail(er)}return}
   if(t.id==='gcidchg'){if(!await ask('Убрать ключ Google? Копии снова будут скачиваться файлом, пока не вставите новый ключ.','Убрать'))return;try{await saveSetWith(s=>{s.gcid='';s.gfolder=''});gTok=null;renderSettings();bkCheck()}catch(er){fail(er)}return}
   if(t.id==='bksn'){ls.set('bksnooze_'+A.cid,Date.now()+864e5);return bkCheck()}
@@ -836,6 +876,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if((t.id==='fname'||t.id==='fphone')&&form&&$('#fsug')){$('#fsug').innerHTML=form.patientId?'':sugHTML(liveMatch($('#fname').value,$('#fphone').value,6),'data-pm');return}
   if((t.id==='pname'||t.id==='pphone')&&$('#psug')){$('#psug').innerHTML=sugHTML(liveMatch($('#pname').value,$('#pphone').value,6),'data-popen');return}
   if(t.id==='fq'){drawRec();const v=t.value,r=liveMatch(v.replace(/[\d+()\-]/g,' '),v,6);$('#fm').innerHTML=t.value.trim()?r.map(p=>`<button data-pm="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.phone||'')}</small></button>`).join('')||'<button disabled>Не найден. Заполните имя и телефон ниже.</button>':'';if(!r.length&&t.value.trim()&&!form.patientId&&!/\d{3}/.test(t.value))$('#fname').value=t.value;if(!r.length&&/\d{3}/.test(t.value)&&!form.patientId)$('#fphone').value=t.value;return}
+  if(/^sms/.test(t.id))return smsPrev();
   if(t.dataset.k)return setDraft(t.dataset.k,t.value);
 });
 document.addEventListener('change',async e=>{const t=e.target;
