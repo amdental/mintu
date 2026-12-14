@@ -1,5 +1,5 @@
 -- =====================================================================
--- Mintu: СМС-напоминания пациентам через Brevo
+-- Mintu: напоминания пациентам через Brevo (СМС или WhatsApp)
 -- Вставьте ВЕСЬ этот текст в Supabase → SQL Editor → New query → Run.
 -- Можно запускать повторно: данные не удаляются.
 -- Ключ Brevo сюда НЕ вписывайте: он добавляется отдельной командой
@@ -95,32 +95,70 @@ begin
   return trim(t);
 end $$;
 
--- ---------- Отправка одной СМС через Brevo ----------
-create or replace function public.sms_post(p_clinic uuid, p_appt text, p_kind text, p_day date, p_phone text, p_text text, p_sender text)
+-- ---------- Отправка одного сообщения через Brevo: СМС или WhatsApp ----------
+-- settings.sms.channel = 'sms' (по умолчанию) или 'wa'.
+-- WhatsApp: settings.sms.wa_from = номер WhatsApp в Brevo, wa_tpl = ID одобренного шаблона.
+-- В шаблоне WhatsApp переменные: {{ params.name }} {{ params.date }} {{ params.time }} {{ params.doctor }} {{ params.clinic }} {{ params.phone }}
+drop function if exists public.sms_post(uuid, text, text, date, text, text, text);
+alter table public.sms_log add column if not exists channel text not null default 'sms';
+
+create or replace function public.sms_send(p_clinic uuid, p_appt text, p_kind text, p_day date, p_phone text,
+  s jsonb, c_name text, p_name text, p_min int, p_doc text)
 returns bigint language plpgsql security definer set search_path = '' as $$
-declare k text := public.sms_key(); rid bigint; lid bigint;
+declare k text := public.sms_key(); rid bigint; lid bigint; ch text; txt text; prm jsonb; tid int;
 begin
-  insert into public.sms_log(clinic_id, appt_id, kind, day, phone, body)
-    values (p_clinic, coalesce(p_appt,''), p_kind, p_day, p_phone, p_text) returning id into lid;
+  s := coalesce(s, '{}'::jsonb);
+  ch := case when s->>'channel' = 'wa' then 'wa' else 'sms' end;
+  prm := jsonb_build_object(
+    'name', coalesce(nullif(p_name,''), '-'),
+    'date', to_char(p_day, 'DD.MM'),
+    'time', lpad((p_min/60)::text,2,'0') || ':' || lpad((p_min%60)::text,2,'0'),
+    'doctor', coalesce(nullif(p_doc,''), '-'),
+    'clinic', coalesce(nullif(s->>'name',''), c_name, '-'),
+    'phone', coalesce(nullif(s->>'phone',''), '-'));
+  if ch = 'wa' then
+    tid := case when coalesce(s->>'wa_tpl','') ~ '^\d{1,9}$' then (s->>'wa_tpl')::int end;
+    txt := 'WhatsApp, шаблон ' || coalesce(tid::text,'?') || ': ' || prm::text;
+  else
+    txt := public.sms_text(s->>'tpl', s, c_name, p_name, p_day, p_min, p_doc);
+  end if;
+  insert into public.sms_log(clinic_id, appt_id, kind, day, phone, body, channel)
+    values (p_clinic, coalesce(p_appt,''), p_kind, p_day, p_phone, txt, ch) returning id into lid;
   if k is null then
     update public.sms_log set status = 'error', error = 'Нет ключа Brevo' where id = lid;
     return lid;
   end if;
-  select net.http_post(
-    url := 'https://api.brevo.com/v3/transactionalSMS/send',
-    headers := jsonb_build_object('api-key', k, 'content-type', 'application/json', 'accept', 'application/json'),
-    body := jsonb_build_object(
-      'sender', left(coalesce(nullif(trim(p_sender),''), 'Mintu'), 11),
-      'recipient', p_phone,
-      'content', p_text,
-      'type', 'transactional',
-      'tag', 'mintu-' || p_kind,
-      'unicodeEnabled', p_text ~ '[^ -~\n]')
-  ) into rid;
+  if ch = 'wa' then
+    if tid is null or coalesce(regexp_replace(s->>'wa_from','\D','','g'),'') = '' then
+      update public.sms_log set status = 'error', error = 'Не указан номер WhatsApp или ID шаблона' where id = lid;
+      return lid;
+    end if;
+    select net.http_post(
+      url := 'https://api.brevo.com/v3/whatsapp/sendMessage',
+      headers := jsonb_build_object('api-key', k, 'content-type', 'application/json', 'accept', 'application/json'),
+      body := jsonb_build_object(
+        'senderNumber', regexp_replace(s->>'wa_from','\D','','g'),
+        'contactNumbers', jsonb_build_array(p_phone),
+        'templateId', tid,
+        'params', prm)
+    ) into rid;
+  else
+    select net.http_post(
+      url := 'https://api.brevo.com/v3/transactionalSMS/send',
+      headers := jsonb_build_object('api-key', k, 'content-type', 'application/json', 'accept', 'application/json'),
+      body := jsonb_build_object(
+        'sender', left(coalesce(nullif(trim(s->>'sender'),''), 'Mintu'), 11),
+        'recipient', p_phone,
+        'content', txt,
+        'type', 'transactional',
+        'tag', 'mintu-' || p_kind,
+        'unicodeEnabled', txt ~ '[^ -~\n]')
+    ) into rid;
+  end if;
   update public.sms_log set request_id = rid where id = lid;
   return lid;
 end $$;
-revoke all on function public.sms_post(uuid, text, text, date, text, text, text) from public, anon, authenticated;
+revoke all on function public.sms_send(uuid, text, text, date, text, jsonb, text, text, int, text) from public, anon, authenticated;
 
 -- ---------- Ответы Brevo → статус в журнале ----------
 create or replace function public.sms_sync() returns void
@@ -176,8 +214,7 @@ begin
       exit when sent_today >= lim;
       -- номер исправили после пропуска: убираем отметку о пропуске
       delete from public.sms_log where clinic_id = c.id and kind = 'remind' and appt_id = a.id and day = a.day and status = 'skipped';
-      perform public.sms_post(c.id, a.id, 'remind', a.day, ph,
-        public.sms_text(s->>'tpl', s, c.name, a.pname, a.day, a.start_min, a.doc), s->>'sender');
+      perform public.sms_send(c.id, a.id, 'remind', a.day, ph, s, c.name, a.pname, a.start_min, a.doc);
       sent_today := sent_today + 1; n := n + 1;
     end loop;
   end loop;
@@ -197,10 +234,8 @@ begin
   end if;
   select id, name, settings into c from public.clinics where id = p_clinic;
   s := coalesce(c.settings->'sms', '{}'::jsonb);
-  return public.sms_post(p_clinic, '', 'test', null, ph,
-    public.sms_text(s->>'tpl', s, c.name, 'Anna Berzina', current_date + 1, 600,
-      coalesce((select d->>'name' from jsonb_array_elements(coalesce(c.settings->'doctors','[]'::jsonb)) d limit 1), 'Dr. Ozols')),
-    s->>'sender');
+  return public.sms_send(p_clinic, '', 'test', current_date + 1, ph, s, c.name, 'Anna Berzina', 600,
+    coalesce((select d->>'name' from jsonb_array_elements(coalesce(c.settings->'doctors','[]'::jsonb)) d limit 1), 'Dr. Ozols'));
 end $$;
 revoke all on function public.sms_test(uuid, text) from public, anon;
 grant execute on function public.sms_test(uuid, text) to authenticated;
