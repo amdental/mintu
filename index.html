@@ -298,7 +298,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612140746';
+const APP_V='202612140749';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -629,6 +629,7 @@ let form=null;
 function openAppt(a,preset){const st=S.set;const isNew=!a;
   form=a?{...a,start:+a.start,dur:+a.dur}:{id:uid(),date:S.date,doctor:(preset&&preset.doctor)||(visDocs().find(d=>docHours(d,S.date))||visDocs()[0])?.id,start:(preset&&preset.start)??st.start,dur:30,status:st.statuses[0]?.id||'',label:'',comment:'',patientId:(preset&&preset.patientId)||'',name:'',phone:''};
   form.oldDate=a?a.date:null;
+  if(a&&form.patientId)touchRecent(form.patientId);
   if(form.patientId&&S.pats[form.patientId]){const p=S.pats[form.patientId];form.name=p.name;form.phone=p.phone||'';if(isNew)form.label=p.label||''}
   else if(a){form.name=pName(a);form.phone=pPhone(a)}
   const g=5;let to='';for(let t=st.start;t<st.end;t+=g)to+=`<option value="${t}"${t===form.start?' selected':''}>${hm(t)}</option>`;
