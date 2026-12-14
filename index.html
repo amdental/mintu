@@ -88,7 +88,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 @media (min-width:980px){.wrap.wide #side{display:flex;flex-direction:column;flex:0 0 clamp(360px,36vw,580px);overflow:auto;border-left:1px solid var(--line);padding:14px 22px 10px}
 #side .art{color:var(--ink);flex:none;display:flex;align-items:flex-start;justify-content:flex-end;padding:0 0 4px;margin-top:-8px}#side .art svg{height:clamp(70px,calc(100vh - 560px),150px);width:auto;max-width:100%}#side .sidecal{flex:none;margin-top:clamp(8px,calc(100vh - 690px),40px)}#side .art{visibility:hidden}#toplogo{position:fixed;z-index:6;background:var(--bg);color:var(--ink);border-radius:20px;padding:8px 14px 4px;box-shadow:0 6px 18px rgb(0 0 0/.14);pointer-events:none}#toplogo[hidden]{display:none}#toplogo svg{display:block}
 #side .shh{display:flex;align-items:center;gap:4px;margin-bottom:8px}#side .shh h2{flex:1;margin:0;font-size:30px;font-weight:800;text-align:center}
-#side .cal{gap:8px}#side .cal .wd{font-size:16px;font-weight:600}#side .lg{font-size:14px}#side .shh .ic{font-size:26px}#side .cal button{max-width:clamp(34px,calc((100vh - 470px)/6),76px);font-size:clamp(17px,2.7vh,23px)}#side .cal{gap:4px 8px}
+#side .cal{gap:8px}#side .cal .wd{font-size:14px}#side .lg{font-size:14px}#side .shh .ic{font-size:26px}#side .cal button{max-width:clamp(34px,calc((100vh - 470px)/6),76px);font-size:clamp(15px,2.2vh,19px)}#side .cal{gap:4px 8px}
 .wrap.wide .grid{grid-template-columns:48px repeat(var(--n),minmax(150px,1fr))}}
 .week{display:flex;align-items:center;gap:2px;margin:6px 8px 0;padding:5px;border-radius:18px;background:var(--acc2);color:var(--ink)}
 .week button.d{flex:1;display:flex;flex-direction:column;align-items:center;border-radius:12px;padding:4px 0;font-size:12px;min-height:48px;justify-content:center}
@@ -298,7 +298,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612140737';
+const APP_V='202612140739';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
