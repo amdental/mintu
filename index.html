@@ -117,7 +117,7 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 .pm{border:1px solid var(--line2);border-radius:12px;margin-top:6px;overflow:hidden}
 .pm:empty{display:none}
 .pm button{display:flex;width:100%;text-align:left;padding:10px 12px;gap:10px;align-items:center;border-bottom:1px solid var(--line);min-height:48px}
-.pm button:last-child{border-bottom:0}.pm small{color:var(--mute);margin-left:auto;white-space:nowrap}
+.pm button:last-child{border-bottom:0}.rec{margin-top:8px;border:1px solid var(--line2);border-radius:12px;padding:8px 10px;background:light-dark(#f3faf8,#1d2a28)}.rec>span{display:block;font-size:12px;font-weight:700;color:var(--mute);margin-bottom:6px}.rec>div{display:flex;flex-wrap:wrap;gap:6px}.rec button{display:flex;flex-direction:column;align-items:flex-start;padding:5px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font-size:13.5px;line-height:1.25;max-width:100%}.rec button small{color:var(--mute);font-size:12px}.pm small{color:var(--mute);margin-left:auto;white-space:nowrap}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
 .cal .wd{font-size:13px;color:var(--mute);padding:4px 0}
 .cal button{position:relative;aspect-ratio:1;display:grid;place-items:center;font-weight:600;font-size:16px;max-width:52px;margin:auto;width:100%}
@@ -236,7 +236,7 @@ const isAdmin=()=>A.role==='admin';
 const ok=({data,error})=>{if(error)throw error;return data};
 const toA=r=>({id:r.id,date:r.day,doctor:r.doctor,start:r.start_min,dur:r.dur,status:r.status,label:r.label,comment:r.comment,name:r.name,phone:r.phone,patientId:r.patient_id,paid:r.paid==null?null:+r.paid,payMethod:r.pay_method||'',planId:r.plan_id||'',...('service' in r?{service:r.service||''}:{}),created:Date.parse(r.created_at)||0,updated:Date.parse(r.updated_at)||0});
 const fromA=a=>({clinic_id:A.cid,id:a.id,day:a.date,doctor:a.doctor||'',start_min:+a.start,dur:+a.dur||15,status:a.status||'',label:a.label||'',comment:a.comment||'',name:a.name||'',phone:a.phone||'',patient_id:a.patientId||'',deleted:false,...('paid' in a?{paid:a.paid,pay_method:a.payMethod||''}:{}),...('planId' in a?{plan_id:a.planId||''}:{}),...('service' in a?{service:a.service||''}:{})});
-const toP=r=>({id:r.id,name:r.name||'',phone:r.phone||'',label:r.label||'',note:r.note||''});
+const toP=r=>({id:r.id,name:r.name||'',phone:r.phone||'',label:r.label||'',note:r.note||'',upd:Date.parse(r.updated_at)||0});
 const monthRange=m=>{const[y,mo]=m.split('-').map(Number);return[m+'-01',m+'-'+pad(new Date(y,mo,0).getDate())]};
 async function fetchAll(q){let out=[],from=0;for(;;){const d=ok(await q().range(from,from+999));out=out.concat(d);if(d.length<1000)return out;from+=1000}}
 function daysFrom(rows){const o={};rows.forEach(r=>{const a=toA(r);(o[a.date]||(o[a.date]={date:a.date,month:a.date.slice(0,7),appts:{}})).appts[a.id]=a});return o}
@@ -298,7 +298,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612140739';
+const APP_V='202612140746';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -636,7 +636,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   const dd=DUR.includes(form.dur)?DUR:[...DUR,form.dur].sort((x,y)=>x-y);
   openSheet(`<div class="shh"><h2>${isNew?'Новая запись':'Запись'}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
   <label class="f"><span>Пациент: найти по имени или телефону</span><input id="fq" autocomplete="off" placeholder="Начните вводить…" value="${form.patientId?'':''}"></label><div class="pm" id="fm"></div>
-  <div id="fsel" class="muted" style="margin-top:6px"></div>
+  <div id="fsel" class="muted" style="margin-top:6px"></div><div id="frec"></div>
   <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div><div id="fsug"></div>
   <div class="row"><label class="f"><span>Врач</span><select id="fdoc">${docs().map(d=>`<option value="${esc(d.id)}"${d.id===form.doctor?' selected':''}>${esc(d.name)}${d.role?' · '+esc(d.role):''}</option>`).join('')}</select></label><label class="f"><span>Дата</span><input id="fdate" type="date" value="${form.date}"></label></div>
   <div class="row"><label class="f"><span>Время</span><select id="fstart">${to}</select></label><label class="f"><span>Длительность</span><select id="fdur">${dd.map(x=>`<option value="${x}"${x===form.dur?' selected':''}>${x<60?x+' мин':Math.floor(x/60)+' ч'+(x%60?' '+x%60+' мин':'')}</option>`).join('')}</select></label></div>
@@ -651,8 +651,16 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
 function drawPlanSel(){const w=$('#fplanw');if(!w||!form||!isAdmin())return;const pl=form.patientId?patPlans(form.patientId):[];
   if(!pl.length){w.innerHTML='';return}if(form.planId===undefined)form.planId=pl[0].id;
   w.innerHTML=`<label class="f"><span>Оплата по плану лечения</span><select id="fplan">${pl.map((x,i)=>`<option value="${esc(x.id)}"${x.id===form.planId?' selected':''}>${esc(x.name||('План '+(i+1)))}${i===0?' (основной)':''} · ${eur(x.total)}</option>`).join('')}<option value=""${form.planId===''?' selected':''}>Без плана</option></select></label>`}
-function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.'}
-function choosePat(id){const p=S.pats[id];if(!p)return;if($('#fsug'))$('#fsug').innerHTML='';form.patientId=id;$('#fname').value=p.name||'';$('#fphone').value=p.phone||'';$('#fq').value='';$('#fm').innerHTML='';
+function touchRecent(id){try{const m=JSON.parse(localStorage.getItem('mintu_rp')||'{}');m[id]=Date.now();const k=Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,40);localStorage.setItem('mintu_rp',JSON.stringify(Object.fromEntries(k)))}catch(_){}}
+function recentPats(n){const sc={},up=(id,t)=>{if(id&&t&&(!sc[id]||sc[id]<t))sc[id]=t};
+  for(const d of Object.values(S.days||{}))for(const a of Object.values((d&&d.appts)||{}))if(a)up(a.patientId,Math.max(a.updated||0,a.created||0));
+  for(const p of Object.values(S.pats||{}))up(p.id,p.upd);
+  try{for(const[id,t]of Object.entries(JSON.parse(localStorage.getItem('mintu_rp')||'{}')))up(id,t)}catch(_){}
+  return Object.entries(sc).filter(([id])=>S.pats[id]).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([id])=>S.pats[id])}
+function drawRec(){const w=$('#frec');if(!w||!form)return;if(form.patientId||$('#fq').value.trim()){w.innerHTML='';return}
+  const r=recentPats(8);w.innerHTML=r.length?`<div class="rec"><span>Недавние пациенты</span><div>${r.map(p=>`<button data-pm="${esc(p.id)}"><b>${esc(p.name)}</b>${p.phone?`<small>${esc(p.phone)}</small>`:''}</button>`).join('')}</div></div>`:''}
+function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.';drawRec()}
+function choosePat(id){const p=S.pats[id];if(!p)return;touchRecent(id);if($('#fsug'))$('#fsug').innerHTML='';form.patientId=id;$('#fname').value=p.name||'';$('#fphone').value=p.phone||'';$('#fq').value='';$('#fm').innerHTML='';
   if(p.label&&!form.labelTouched){form.label=p.label;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===p.label))}form.planId=undefined;showSel();drawPlanSel()}
 async function saveAppt(){if(!ready())return;const st=S.set;
   let name=$('#fname').value.trim(),phone=$('#fphone').value.trim();if(!name){toast('Введите имя пациента');$('#fname').focus();return}
@@ -698,7 +706,7 @@ const sugHTML=(list,attr)=>list.length?`<p class="muted" style="margin:8px 0 0;f
 function dupAsk(list,useLabel){const l=S.set.labels;return dlg(`<p style="font-weight:700;margin:6px 0 2px">Такой или похожий пациент уже есть</p><p class="muted" style="margin:0 0 8px">Проверьте, не тот же ли это человек.</p>
   ${list.map(p=>{const lb=byId(l,p.label);return`<button class="pi" data-dlg="${esc(p.id)}"><span class="av" style="background:${lb?col(lb.color):'#d3d8dd'}">${esc(ini(p.name))}</span><div><b>${esc(p.name)}</b><small>${esc(p.phone||'без телефона')}</small></div><span style="color:var(--acc);font-weight:700;font-size:14px">${useLabel}</span></button>`}).join('')}
   <div class="acts"><button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="new">Всё равно создать нового</button></div>`)}
-function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',note:''};if(!p)return;const isNew=!id;
+function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',note:''};if(!p)return;if(id)touchRecent(id);const isNew=!id;
   openSheet(`<div class="shh"><h2>${isNew?'Новый пациент':esc(p.name)}</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div>
   <div class="row"><label class="f"><span>Имя и фамилия</span><input id="pname" value="${esc(p.name)}"></label><label class="f"><span>Телефон</span><input id="pphone" type="tel" value="${esc(p.phone||'')}" placeholder="+371 2…"></label></div>${isNew?'<div id="psug"></div>':''}
   ${p.phone?`<p class="muted" style="margin:6px 0 0">Позвонить: <a href="tel:${esc(String(p.phone).replace(/[^\d+]/g,''))}" style="color:var(--acc)">${esc(p.phone)}</a></p>`:''}
@@ -823,7 +831,7 @@ document.addEventListener('input',e=>{const t=e.target;
   if(t.id==='plq'){S.plq=t.value;return drawPlanList()}
   if((t.id==='fname'||t.id==='fphone')&&form&&$('#fsug')){$('#fsug').innerHTML=form.patientId?'':sugHTML(liveMatch($('#fname').value,$('#fphone').value,6),'data-pm');return}
   if((t.id==='pname'||t.id==='pphone')&&$('#psug')){$('#psug').innerHTML=sugHTML(liveMatch($('#pname').value,$('#pphone').value,6),'data-popen');return}
-  if(t.id==='fq'){const v=t.value,r=liveMatch(v.replace(/[\d+()\-]/g,' '),v,6);$('#fm').innerHTML=t.value.trim()?r.map(p=>`<button data-pm="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.phone||'')}</small></button>`).join('')||'<button disabled>Не найден. Заполните имя и телефон ниже.</button>':'';if(!r.length&&t.value.trim()&&!form.patientId&&!/\d{3}/.test(t.value))$('#fname').value=t.value;if(!r.length&&/\d{3}/.test(t.value)&&!form.patientId)$('#fphone').value=t.value;return}
+  if(t.id==='fq'){drawRec();const v=t.value,r=liveMatch(v.replace(/[\d+()\-]/g,' '),v,6);$('#fm').innerHTML=t.value.trim()?r.map(p=>`<button data-pm="${esc(p.id)}"><b>${esc(p.name)}</b><small>${esc(p.phone||'')}</small></button>`).join('')||'<button disabled>Не найден. Заполните имя и телефон ниже.</button>':'';if(!r.length&&t.value.trim()&&!form.patientId&&!/\d{3}/.test(t.value))$('#fname').value=t.value;if(!r.length&&/\d{3}/.test(t.value)&&!form.patientId)$('#fphone').value=t.value;return}
   if(t.dataset.k)return setDraft(t.dataset.k,t.value);
 });
 document.addEventListener('change',async e=>{const t=e.target;
