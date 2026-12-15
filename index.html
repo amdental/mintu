@@ -59,6 +59,7 @@ label.f{display:block;margin:12px 0 0}label.f>span{display:block;font-size:13px;
 .col{position:relative;border-left:1px solid var(--grid2);cursor:copy;background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--H) - 1px),var(--grid) calc(var(--H) - 1px) var(--H))}
 .col .hr{position:absolute;left:0;right:0;border-top:1px solid var(--grid2);pointer-events:none}
 .ap{position:absolute;padding:1px 2px;cursor:pointer}
+.ap.drag{z-index:5;opacity:.88;cursor:grabbing;transition:none}.ap.drag>div{box-shadow:0 8px 22px rgb(0 0 0/.28);outline:2px solid var(--acc,#0f8f78)}body.dragging,body.dragging *{cursor:grabbing!important;user-select:none!important}
 .ap>div{height:100%;border-radius:8px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 1px 2px rgb(0 0 0/.12)}
 .ah{color:#fff;font-weight:700;font-size:12.5px;padding:2px 8px;display:flex;justify-content:space-between;gap:6px;white-space:nowrap;flex:none}
 .ah span{overflow:hidden;text-overflow:ellipsis;font-weight:600;opacity:.95}
@@ -214,6 +215,7 @@ const SVC_IC={
  brace:`<path d="${TOOTH}" transform="translate(2 2) scale(.82)"/><path d="M2 12h20"/><rect x="9.5" y="10" width="5" height="4" rx="1"/>`};
 const svcIcon=(k,c)=>`<svg viewBox="0 0 24 24" fill="none" stroke="${c||'currentColor'}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${SVC_IC[k]||SVC_IC.tooth}</svg>`;
 const DEF_SVC=[{id:'consult',name:'Консультация',color:'#6c7ee8',icon:'consult'},{id:'extract',name:'Удаление',color:'#e0574f',icon:'extract'},{id:'treat',name:'Лечение',color:'#18a77d',icon:'treat'},{id:'implant',name:'Имплантация',color:'#0f8f78',icon:'implant'},{id:'canal',name:'Каналы',color:'#f2994a',icon:'canal'},{id:'hygiene',name:'Гигиена',color:'#2bb3d1',icon:'hygiene'},{id:'prosth',name:'Протезирование',color:'#a06cd5',icon:'crown'}];
+let DR=null;
 const DEF={doctors:[],statuses:[{id:'wait',name:'Ожидается',color:'#8a94a6'},{id:'conf',name:'Подтвердил',color:'#3d7fe0'},{id:'came',name:'Пришёл',color:'#18a77d'},{id:'no',name:'Не пришёл',color:'#e0574f'}],labels:[{id:'adult',name:'Взрослый',color:'#b9c6ff'},{id:'child',name:'Ребёнок',color:'#ffd59e'},{id:'teen',name:'Подросток',color:'#a6dcb8'}],start:480,end:1200,step:15};
 const ls={get(k,d){try{const v=localStorage.getItem('zj_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('zj_'+k,JSON.stringify(v))}catch(e){}}};
 const dates=x=>Array.isArray(x)?[...new Set(x.filter(v=>/^\d{4}-\d{2}-\d{2}$/.test(v)))].sort():[];
@@ -300,7 +302,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612150900';
+const APP_V='202612151000';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -412,7 +414,7 @@ function setDate(k){S.date=k;S.scrolled=null;subMonth(k.slice(0,7));render()}
 
 /* ---------- render ---------- */
 const ICAL='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
-function render(){bkCheck();
+function render(){if(DR&&DR.on){DR.pend=true;return}bkCheck();
   const d=pk(S.date),isJ=S.view==='journal';
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.view));
   $('#fab').hidden=S.view==='settings'||S.view==='money';$('[data-tab=money]').hidden=!isAdmin();
@@ -739,6 +741,36 @@ async function editPlan(id){const pid=$('#shc').dataset.pid;const x=id?S.plans[i
     const tv=$('#pltot').value.trim().replace(/\s/g,'').replace(',','.');if(!/^\d+(\.\d{1,2})?$/.test(tv)){toast('Стоимость: только цифры, например 12000');return editPlan(id)}
     await api.putPlan({id:x?x.id:uid(),patientId:pid,name:$('#plname').value.trim(),total:Math.round(parseFloat(tv)*100)/100,cur:$('#plcur').value==='usd'?'usd':'eur',created:x?x.created:Date.now()});redrawPlans();toast('План сохранён')}
   catch(er){/currency/.test(er.message||'')?toast('Для планов в долларах нужно выполнить короткий SQL из чата'):/plans/.test(er.message||'')?toast('Для планов нужно выполнить SQL из инструкции'):fail(er)}}
+
+/* ---------- перетаскивание записи мышкой ---------- */
+document.addEventListener('pointerdown',e=>{if(e.pointerType==='touch'||e.button!==0||S.view!=='journal')return;
+  const el=e.target.closest('.ap');if(!el)return;const a=dayAppts(S.date).find(x=>x.id===el.dataset.id);if(!a)return;
+  const r=el.getBoundingClientRect();DR={el,a,x:e.clientX,y:e.clientY,dy:e.clientY-r.top,on:false,doc:a.doctor,start:+a.start}});
+function drScroll(y){const m=$('#main'),r=m.getBoundingClientRect();if(y<r.top+60)m.scrollTop-=14;else if(y>r.bottom-40)m.scrollTop+=14}
+document.addEventListener('pointermove',e=>{if(!DR)return;
+  if(!DR.on){if(Math.abs(e.clientX-DR.x)+Math.abs(e.clientY-DR.y)<6)return;DR.on=true;DR.el.classList.add('drag');document.body.classList.add('dragging')}
+  e.preventDefault();drScroll(e.clientY);const st=S.set,H=rowH(st.step),dur=+DR.a.dur||15;
+  const col=document.elementsFromPoint(e.clientX,e.clientY).map(n=>n.closest&&n.closest('.col')).find(Boolean)||DR.el.parentNode;
+  const cr=col.getBoundingClientRect();let m=st.start+Math.round((e.clientY-DR.dy-cr.top)/H*st.step/5)*5;
+  m=Math.round((m-st.start)/st.step)*st.step+st.start;m=Math.max(st.start,Math.min(m,st.end-Math.min(dur,st.end-st.start)));
+  DR.doc=col.dataset.doc;DR.start=m;if(DR.el.parentNode!==col)col.appendChild(DR.el);
+  Object.assign(DR.el.style,{top:(m-st.start)/st.step*H+'px',left:'0',width:'100%'});
+  const ah=DR.el.querySelector('.ah');if(ah&&ah.firstChild)ah.firstChild.nodeValue=hm(m)+'–'+hm(m+dur)});
+async function drEnd(cancel){const d=DR;if(!d)return;if(!d.on){DR=null;return}
+  document.body.classList.remove('dragging');const a=d.a,moved=!cancel&&(d.doc!==a.doctor||d.start!==+a.start);
+  const kill=ev=>{ev.stopPropagation();ev.preventDefault()};addEventListener('click',kill,true);setTimeout(()=>removeEventListener('click',kill,true),60);
+  if(!moved){DR=null;return render()}
+  const n={...a,doctor:d.doc,start:d.start,updated:Date.now()};if(!isAdmin()){delete n.paid;delete n.payMethod}
+  const dur=+a.dur||15,dc=byId(docs(),n.doctor),wh=dc&&docHours(dc,n.date);
+  const back=()=>{DR=null;render()};
+  if(dc&&!wh&&!await ask(`${dc.name} в этот день не работает. Перенести всё равно?`,'Перенести'))return back();
+  if(wh&&(n.start<wh[0]||n.start+dur>wh[1])&&!await ask(`Время вне рабочих часов врача (${hm(wh[0])}–${hm(wh[1])}). Перенести всё равно?`,'Перенести'))return back();
+  const clash=dayAppts(n.date).find(b=>b.id!==n.id&&b.doctor===n.doctor&&+b.start<n.start+dur&&n.start<+b.start+(+b.dur||15));
+  if(clash&&!await ask(`Время пересекается с записью: ${pName(clash)}, ${hm(+clash.start)}. Перенести всё равно?`,'Перенести'))return back();
+  DR=null;try{await api.putAppt(n);toast(`Перенесено: ${hm(n.start)}${n.doctor!==a.doctor&&dc?', '+dc.name:''}`)}catch(er){render();fail(er)}}
+document.addEventListener('pointerup',()=>drEnd(false));
+document.addEventListener('pointercancel',()=>drEnd(true));
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&DR&&DR.on)drEnd(true)});
 
 /* ---------- events ---------- */
 document.addEventListener('click',async e=>{const t=e.target.closest('button,[data-id],[data-dhd],.col,.ov');if(!t)return;const ds=t.dataset;
