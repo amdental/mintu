@@ -262,4 +262,5 @@ create policy plans_add on public.plans for insert to authenticated with check (
 create policy plans_edit on public.plans for update to authenticated using (public.is_admin(clinic_id)) with check (public.is_admin(clinic_id));
 
 alter table public.appointments add column if not exists service text not null default '';
+alter table public.plans add column if not exists currency text not null default 'eur' check (currency in ('eur','usd'));
 select 'Mintu: база готова' as result;
