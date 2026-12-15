@@ -299,7 +299,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612141359';
+const APP_V='202612150800';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -473,14 +473,14 @@ async function openFast(){const ids=fastIds();openSheet(`<div class="shh"><h2>Ж
   catch(e){console.error(e);const el=$('#fastl');if(el)el.innerHTML='<p class="muted">Не удалось загрузить. Проверьте интернет.</p>'}}
 function openPlansSheet(){S.plq='';openSheet(`<div class="shh"><h2>Планы лечения</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><input id="plq" type="search" placeholder="Поиск пациента" autocomplete="off" style="margin-top:6px"><div id="planl"><p class="muted">Загрузка…</p></div>`);loadPlanPays()}
 async function loadPlanPays(){const el=()=>$('#planl');if(el())el().innerHTML='<p class="muted">Загрузка…</p>';
-  try{const[rows,pl]=await Promise.all([fetchAll(()=>sb.from('appointments').select('id,plan_id,paid').eq('clinic_id',A.cid).eq('deleted',false).neq('plan_id','').not('paid','is',null).order('id')),loadPlans()]);
-    S.plans=pl;const m={};rows.forEach(r=>{m[r.plan_id]=(m[r.plan_id]||0)+(+r.paid||0)});S.planPaid=m;drawPlanList()}
+  try{const[rows,pl]=await Promise.all([fetchAll(()=>sb.from('appointments').select('id,plan_id,paid,pay_method').eq('clinic_id',A.cid).eq('deleted',false).neq('plan_id','').not('paid','is',null).order('id')),loadPlans()]);
+    S.plans=pl;const m={},mu={};rows.forEach(r=>{const o=r.pay_method==='usd'?mu:m;o[r.plan_id]=(o[r.plan_id]||0)+(+r.paid||0)});S.planPaid=m;S.planUsd=mu;drawPlanList()}
   catch(e){console.error(e);if(el())el().innerHTML='<p class="muted">Не удалось загрузить планы. Проверьте интернет.</p>'}}
 function drawPlanList(){const el=$('#planl');if(!el||!S.planPaid)return;const q=(S.plq||'').trim().toLowerCase(),dg=q.replace(/\D/g,'');
-  const rows=Object.values(S.plans||{}).map(x=>{const p=S.pats[x.patientId];if(!p)return null;const paid=S.planPaid[x.id]||0;return{x,p,paid,left:x.total-paid}}).filter(Boolean)
+  const rows=Object.values(S.plans||{}).map(x=>{const p=S.pats[x.patientId];if(!p)return null;const paid=S.planPaid[x.id]||0,pu=(S.planUsd||{})[x.id]||0;return{x,p,paid,pu,left:x.total-paid}}).filter(Boolean)
     .filter(r=>!q||normN(r.p.name).includes(normN(q))||String(r.x.name||'').toLowerCase().includes(q)||(dg.length>=3&&String(r.p.phone||'').replace(/\D/g,'').includes(dg)));
   const act=rows.filter(r=>!(r.x.total>0&&r.left<=0)).sort((a,b)=>String(a.p.name).localeCompare(String(b.p.name),'ru')),arc=rows.filter(r=>r.x.total>0&&r.left<=0).sort((a,b)=>String(a.p.name).localeCompare(String(b.p.name),'ru'));
-  const card=r=>{const pc=r.x.total>0?Math.min(100,r.paid/r.x.total*100):0;return`<button class="plan pp" data-pat="${esc(r.p.id)}"><div class="pl1"><b>${esc(r.p.name)}</b><span class="num">${eur(r.x.total)}</span></div><div class="ppn">${esc(r.x.name||'План лечения')}</div><div class="pbar"><i style="width:${pc}%"></i></div><div class="pl2"><span>Оплачено ${eur(r.paid)}</span><b style="color:${r.left>0?'var(--coral)':'var(--acc)'}">${r.left>0?'Осталось '+eur(r.left):r.left<0?'Переплата '+eur(-r.left):'Оплачен полностью'}</b></div></button>`};
+  const card=r=>{const pc=r.x.total>0?Math.min(100,r.paid/r.x.total*100):0;return`<button class="plan pp" data-pat="${esc(r.p.id)}"><div class="pl1"><b>${esc(r.p.name)}</b><span class="num">${eur(r.x.total)}</span></div><div class="ppn">${esc(r.x.name||'План лечения')}</div><div class="pbar"><i style="width:${pc}%"></i></div><div class="pl2"><span>Оплачено ${eur(r.paid)}${r.pu?' + '+usd(r.pu):''}</span><b style="color:${r.left>0?'var(--coral)':'var(--acc)'}">${r.left>0?'Осталось '+eur(r.left):r.left<0?'Переплата '+eur(-r.left):'Оплачен полностью'}</b></div></button>`};
   el.innerHTML=`<div class="sec">Активные · ${act.length}</div>${act.length?act.map(card).join(''):`<p class="muted">${q?'Никого не нашли.':'Активных планов нет. План добавляется в карточке пациента: «+ План лечения».'}</p>`}
   ${arc.length?`<button class="sec" id="arctog" style="display:flex;width:100%;align-items:center;gap:8px">Архив: оплачены полностью · ${arc.length}<span style="margin-left:auto;color:var(--acc);font-size:14px">${S.arcOpen?'Скрыть':'Показать'}</span></button>${S.arcOpen?arc.map(card).join(''):''}`:''}`}
 function match(q,n){q=(q||'').trim().toLowerCase();const dg=q.replace(/\D/g,'');const all=Object.values(S.pats).filter(p=>p&&p.id);
@@ -488,8 +488,10 @@ function match(q,n){q=(q||'').trim().toLowerCase();const dg=q.replace(/\D/g,'');
   return r.sort((a,b)=>String(a.name).localeCompare(String(b.name),'ru')).slice(0,n)}
 
 /* ---------- касса ---------- */
-const PM=[['cash','Наличные'],['card','Карта'],['transfer','Перевод']];
+const PM=[['cash','Наличные'],['card','Карта'],['transfer','Перевод'],['usd','$ Доллары']];
 const eur=n=>(Math.round((+n||0)*100)/100).toLocaleString('ru-RU',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
+const usd=n=>eur(n).replace(' €',' $');
+const money=(n,pm)=>pm==='usd'?usd(n):eur(n);
 function renderMoney(){const m=$('#main');const td=today();if(!S.mf)S.mf=S.mt=td;
   const y=addDays(td,-1),mon=addDays(td,-wdI(td)),m1=td.slice(0,8)+'01',pl=addDays(m1,-1),pf=pl.slice(0,8)+'01';
   const pr=(l,f,t)=>`<button class="chip${S.mf===f&&S.mt===t?' on':''}" data-mr="${f}|${t}">${l}</button>`;
@@ -512,12 +514,12 @@ function drawMoney(){const el=$('#mres');if(!el||!S.mrows)return;const rows=S.mr
   const vis=n=>n+' '+(n%10===1&&n%100!==11?'визит':n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'визита':'визитов');
   const pmName=k=>(PM.find(x=>x[0]===k)||[,'Способ не указан'])[1];
   const mine=rows.filter(r=>r.doctor===S.md);let tot=0;const bm={};
-  mine.forEach(r=>{const v=+r.paid||0;tot+=v;const k=r.pay_method||'';const b=bm[k]||(bm[k]={n:0,s:0});b.n++;b.s+=v});
+  let totU=0;mine.forEach(r=>{const v=+r.paid||0;const k=r.pay_method||'';if(k==='usd')totU+=v;else tot+=v;const b=bm[k]||(bm[k]={n:0,s:0});b.n++;b.s+=v});
   const chips=ids.length?`<div class="chips" style="margin-top:16px">${ids.map(id=>{const d=byId(docs(),id);return`<button class="chip${id===S.md?' on':''}" data-md="${esc(id)}"><i style="background:${d?col(d.color):'#d3d8dd'}"></i>${esc(dn(id))}</button>`}).join('')}</div>`:'<p class="muted">Врачи ещё не добавлены.</p>';
   if(!S.md){el.innerHTML=chips;return}
-  const pmRows=[...PM.map(x=>x[0]),''].filter(k=>bm[k]).map(k=>line(esc(pmName(k)),vis(bm[k].n),eur(bm[k].s))).join('');
-  const list=mine.length<=400?mine.map(r=>line(esc(r.name||(S.pats[r.patient_id]||{}).name||'Без имени'),esc((f===t?'':dfmt(r.day)+', ')+hm(+r.start_min)+(r.pay_method?' · '+pmName(r.pay_method):'')),eur(r.paid))).join(''):'<p class="muted">Слишком много оплат для списка, сузьте период.</p>';
-  el.innerHTML=`${chips}<div class="sec" style="margin-top:18px">${esc(dn(S.md))}</div><div class="mtot" style="margin-top:4px">${eur(tot)}</div><p class="muted" style="margin:0">${esc(per)} · ${vis(mine.length)} с оплатой</p>
+  const pmRows=[...PM.map(x=>x[0]),''].filter(k=>bm[k]).map(k=>line(esc(pmName(k)),vis(bm[k].n),money(bm[k].s,k))).join('');
+  const list=mine.length<=400?mine.map(r=>line(esc(r.name||(S.pats[r.patient_id]||{}).name||'Без имени'),esc((f===t?'':dfmt(r.day)+', ')+hm(+r.start_min)+(r.pay_method?' · '+pmName(r.pay_method):'')),money(r.paid,r.pay_method))).join(''):'<p class="muted">Слишком много оплат для списка, сузьте период.</p>';
+  el.innerHTML=`${chips}<div class="sec" style="margin-top:18px">${esc(dn(S.md))}</div><div class="mtot" style="margin-top:4px">${eur(tot)}</div>${totU?`<div class="mtot" style="font-size:24px;margin-top:2px">+ ${usd(totU)}</div>`:''}<p class="muted" style="margin:0">${esc(per)} · ${vis(mine.length)} с оплатой</p>
   ${mine.length?`<div class="sec">По способу оплаты</div>${pmRows}<div class="sec">Оплаты</div>${list}`:'<div class="empty">У этого врача за выбранный период оплат нет.</div>'}`}
 
 /* ---------- settings ---------- */
@@ -648,7 +650,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Что делаем</span></label><div class="chips" id="fsv"><button class="chip${!form.service?' on':''}" data-v="">Не указано</button>${(st.services||[]).map(x=>`<button class="chip svch${x.id===form.service?' on':''}" data-v="${esc(x.id)}">${svcIcon(x.icon,col(x.color))}${esc(x.name)}</button>`).join('')}</div>
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
-  ${isAdmin()?`<label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
+  ${isAdmin()?`<label class="f"><span id="fpaidl">Оплачено за визит, ${form.payMethod==='usd'?'$':'€'}</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
   ${isNew?'':`<p class="muted" style="font-size:12.5px;margin:12px 0 0">${form.created?'Создана: '+esc(dtm(form.created)):''}${form.updated&&Math.abs(form.updated-form.created)>60000?' · Изменена: '+esc(dtm(form.updated)):''}</p>`}
   </div>
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div></div>`);
@@ -723,12 +725,12 @@ function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',n
   openPat.v=null;
   if(!isNew)api.patAppts(p.id).then(v=>{openPat.v=v;redrawPlans();
     v.sort((x,y)=>(y.date+pad(y.start)).localeCompare(x.date+pad(x.start)));const el=$('#phist');if(!el)return;
-    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${a.service&&byId(S.set.services||[],a.service)?' · '+esc(byId(S.set.services,a.service).name):''}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
+    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${a.service&&byId(S.set.services||[],a.service)?' · '+esc(byId(S.set.services,a.service).name):''}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(money(a.paid,a.payMethod)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
 
 function redrawPlans(){const el=$('#pplans'),pid=$('#shc').dataset.pid;if(!el||!pid||!openPat.v)return;const pl=patPlans(pid);
   if(!pl.length){el.innerHTML='<p class="muted" style="margin:0">Планов пока нет. Добавьте план с общей стоимостью лечения, и оплаты по визитам будут вычитаться из неё.</p>';return}
-  el.innerHTML=pl.map((x,i)=>{const paid=openPat.v.filter(a=>a.planId===x.id&&a.paid!=null).reduce((t,a)=>t+a.paid,0),left=x.total-paid,pc=x.total>0?Math.min(100,paid/x.total*100):0;
-    return`<button class="plan" data-plan="${esc(x.id)}"><div class="pl1"><b>${esc(x.name||('План '+(i+1)))}</b>${i===0?'<small class="mt">основной</small>':''}<span class="num">${eur(x.total)}</span></div><div class="pbar"><i style="width:${pc}%"></i></div><div class="pl2"><span>Оплачено ${eur(paid)}</span><b style="color:${left>0?'var(--coral)':'var(--acc)'}">${left>0?'Осталось '+eur(left):left<0?'Переплата '+eur(-left):'Оплачен полностью'}</b></div></button>`}).join('')}
+  el.innerHTML=pl.map((x,i)=>{const paid=openPat.v.filter(a=>a.planId===x.id&&a.paid!=null&&a.payMethod!=='usd').reduce((t,a)=>t+a.paid,0),pu=openPat.v.filter(a=>a.planId===x.id&&a.paid!=null&&a.payMethod==='usd').reduce((t,a)=>t+a.paid,0),left=x.total-paid,pc=x.total>0?Math.min(100,paid/x.total*100):0;
+    return`<button class="plan" data-plan="${esc(x.id)}"><div class="pl1"><b>${esc(x.name||('План '+(i+1)))}</b>${i===0?'<small class="mt">основной</small>':''}<span class="num">${eur(x.total)}</span></div><div class="pbar"><i style="width:${pc}%"></i></div><div class="pl2"><span>Оплачено ${eur(paid)}${pu?' + '+usd(pu):''}</span><b style="color:${left>0?'var(--coral)':'var(--acc)'}">${left>0?'Осталось '+eur(left):left<0?'Переплата '+eur(-left):'Оплачен полностью'}</b></div></button>`}).join('')}
 async function editPlan(id){const pid=$('#shc').dataset.pid;const x=id?S.plans[id]:null;const n=patPlans(pid).length;
   const r=await dlg(`<p style="font-weight:700;margin:6px 0 4px">${x?'План лечения':'Новый план лечения'}</p><label class="f"><span>Название</span><input id="plname" value="${esc(x?x.name:(n?'':'Основной план'))}" placeholder="Например, верхняя челюсть"></label><label class="f"><span>Общая стоимость, €</span><input id="pltot" inputmode="decimal" value="${x?esc(String(x.total).replace('.',',')):''}" placeholder="12000"></label><div class="acts">${x?'<button class="btn red" data-dlg="del">Удалить</button>':''}<button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="ok">Сохранить</button></div>`);
   if(!r)return;
@@ -776,7 +778,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
   if(t.closest('#fsv')){form.service=ds.v;document.querySelectorAll('#fsv .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
-  if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));return}
+  if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));if($('#fpaidl'))$('#fpaidl').textContent='Оплачено за визит, '+(form.payMethod==='usd'?'$':'€');return}
   if(ds.mr){[S.mf,S.mt]=ds.mr.split('|');return renderMoney()}
   if(t.id==='mreload')return loadMoney();
   if(ds.md){S.md=ds.md;return drawMoney()}
