@@ -225,7 +225,7 @@ const norm=s=>{s=s&&typeof s==='object'?s:{};const a=x=>Array.isArray(x)?x.filte
   const services=Array.isArray(s.services)?s.services.filter(o=>o&&o.id).map(o=>({id:String(o.id),name:String(o.name||''),color:col(o.color),icon:SVC_IC[o.icon]?o.icon:'tooth'})):DEF_SVC.map(o=>({...o}));
   return{doctors,services,statuses:a(s.statuses)||DEF.statuses,labels:a(s.labels)||DEF.labels,start:st,end:en,step:[10,15,30,60].includes(s.step)?s.step:15,closed:dates(s.closed),lastBackup:typeof s.lastBackup==='string'?s.lastBackup:'',gcid:typeof s.gcid==='string'?s.gcid:'',gfolder:typeof s.gfolder==='string'?s.gfolder:''}};
 const ROLES=['Zobārsts','Galvenais zobārsts','Zobu higiēniste','Asistents','Ortodonts','Ķirurgs'];
-const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:'',own:null,ownPay:{}};
+const S={set:norm(DEF),pats:{},days:{},month:null,date:today(),view:'journal',sel:[],mode:'wait',scrolled:null,q:''};
 let draft=null;
 
 /* ---------- storage: Supabase ---------- */
@@ -243,14 +243,6 @@ function daysFrom(rows){const o={};rows.forEach(r=>{const a=toA(r);(o[a.date]||(
 const loadMonth=async m=>{const[a,b]=monthRange(m);return daysFrom(await fetchAll(()=>sb.from('appointments').select('*').eq('clinic_id',A.cid).eq('deleted',false).gte('day',a).lte('day',b).order('day').order('id')))};
 const toPl=r=>({id:r.id,patientId:r.patient_id,name:r.name||'',total:+r.total||0,created:Date.parse(r.created_at)||0});
 const loadPlans=async()=>{const o={};try{(await fetchAll(()=>sb.from('plans').select('id,patient_id,name,total,created_at').eq('clinic_id',A.cid).eq('deleted',false).order('id'))).forEach(r=>o[r.id]=toPl(r))}catch(e){console.warn('plans',e.message)}return o};
-/* личная практика: видит только владелец (RLS в базе) */
-const OWN='__own';
-async function loadOwn(){const cid=A.cid;if(!cid||!A.user)return;
-  try{const o=ok(await sb.from('own_practice').select('title').eq('clinic_id',cid).eq('user_id',A.user.id).maybeSingle());if(cid!==A.cid)return;
-    if(!o){S.own=null;S.ownPay={};return}const m={};
-    (await fetchAll(()=>sb.from('own_pay').select('appt_id,day,amount,plan_id').eq('clinic_id',cid).eq('user_id',A.user.id).order('appt_id'))).forEach(r=>m[r.appt_id]={amount:+r.amount,day:r.day,planId:r.plan_id||''});
-    if(cid===A.cid){S.own=o.title||'Личная практика';S.ownPay=m}}catch(e){console.warn('own',e.message)}}
-const ownOn=()=>!!S.own&&isAdmin();
 const patPlans=pid=>Object.values(S.plans||{}).filter(x=>x.patientId===pid).sort((a,b)=>a.created-b.created||a.id.localeCompare(b.id));
 const loadPats=async()=>{const o={};(await fetchAll(()=>sb.from('patients').select('id,name,phone,label,note').eq('clinic_id',A.cid).eq('deleted',false).order('id'))).forEach(r=>o[r.id]=toP(r));return o};
 function dropAppt(id){for(const k in S.days){const d=S.days[k];if(d.appts&&d.appts[id]){d.appts={...d.appts};delete d.appts[id]}}}
@@ -258,7 +250,7 @@ function applyAppt(a){dropAppt(a.id);if(a.date.slice(0,7)!==S.month)return;const
 const noRights=()=>{const e=new Error('no rights');e.code='42501';return e};
 const api={
   async putAppt(a){ok(await sb.from('appointments').upsert(fromA(a)));applyAppt(a);render()},
-  async delAppt(date,id){const r=ok(await sb.from('appointments').update({deleted:true}).eq('clinic_id',A.cid).eq('id',id).select('id'));if(!r.length)throw noRights();dropAppt(id);if(S.ownPay[id])api.delOwn(id).catch(e=>console.warn(e));render()},
+  async delAppt(date,id){const r=ok(await sb.from('appointments').update({deleted:true}).eq('clinic_id',A.cid).eq('id',id).select('id'));if(!r.length)throw noRights();dropAppt(id);render()},
   async putPat(p){ok(await sb.from('patients').upsert({clinic_id:A.cid,id:p.id,name:p.name||'',phone:p.phone||'',label:p.label||'',note:p.note||'',deleted:false}));S.pats={...S.pats,[p.id]:toP(p)};render()},
   async delPat(id){const r=ok(await sb.from('patients').update({deleted:true}).eq('clinic_id',A.cid).eq('id',id).select('id'));if(!r.length)throw noRights();S.pats={...S.pats};delete S.pats[id];render()},
   async freshSet(){const c=ok(await sb.from('clinics').select('settings').eq('id',A.cid).single());return JSON.parse(JSON.stringify(norm(c.settings)))},
@@ -266,8 +258,6 @@ const api={
   async monthDays(m){return m===S.month?S.days:loadMonth(m)},
   async putPlan(x){ok(await sb.from('plans').upsert({clinic_id:A.cid,id:x.id,patient_id:x.patientId,name:x.name,total:x.total,deleted:false}));S.plans={...S.plans,[x.id]:{...x,created:x.created||Date.now()}}},
   async delPlan(id){const r=ok(await sb.from('plans').update({deleted:true}).eq('clinic_id',A.cid).eq('id',id).select('id'));if(!r.length)throw noRights();S.plans={...S.plans};delete S.plans[id]},
-  async putOwn(id,day,amount,planId){ok(await sb.from('own_pay').upsert({clinic_id:A.cid,user_id:A.user.id,appt_id:id,day,amount,plan_id:planId||''}));S.ownPay={...S.ownPay,[id]:{amount,day,planId:planId||''}}},
-  async delOwn(id){ok(await sb.from('own_pay').delete().eq('clinic_id',A.cid).eq('user_id',A.user.id).eq('appt_id',id));S.ownPay={...S.ownPay};delete S.ownPay[id]},
   async patAppts(pid){return(await fetchAll(()=>sb.from('appointments').select('*').eq('clinic_id',A.cid).eq('patient_id',pid).eq('deleted',false).order('day',{ascending:false}).order('id'))).map(toA)}
 };
 const ready=()=>{if(S.mode==='wait'){toast('Подождите, идёт загрузка');return false}return true};
@@ -309,7 +299,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612150800';
+const APP_V='202612141359';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -338,7 +328,7 @@ function subscribe(){startPoll();try{sb.auth.getSession().then(({data})=>{const 
    .on('postgres_changes',{event:'*',schema:'public',table:'patients',filter:f},p=>{const r=p.new;if(!r||!r.id)return;S.pats={...S.pats};if(r.deleted)delete S.pats[r.id];else S.pats[r.id]=toP(r);refresh()})
    .on('postgres_changes',{event:'UPDATE',schema:'public',table:'clinics',filter:'id=eq.'+A.cid},p=>{const r=p.new;if(!r)return;S.set=norm(r.settings);A.name=r.name;refresh()})
    .subscribe(st=>{if(chan!==me)return;if(st==='SUBSCRIBED'){if(down){down=false;resync()}note('')}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){down=true;note('Нет связи с сервером, переподключаюсь…')}})}
-async function resync(){if(!A.cid)return;try{const[c,p,d]=await Promise.all([sb.from('clinics').select('name,settings').eq('id',A.cid).single().then(ok),loadPats(),loadMonth(S.month)]);S.set=norm(c.settings);A.name=c.name;S.pats=p;S.days=d;S.plans=await loadPlans();await loadOwn();refresh()}catch(e){console.error(e)}}
+async function resync(){if(!A.cid)return;try{const[c,p,d]=await Promise.all([sb.from('clinics').select('name,settings').eq('id',A.cid).single().then(ok),loadPats(),loadMonth(S.month)]);S.set=norm(c.settings);A.name=c.name;S.pats=p;S.days=d;S.plans=await loadPlans();refresh()}catch(e){console.error(e)}}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hiddenAt=Date.now();else if(A.cid&&Date.now()-hiddenAt>30000)resync()});
 
 /* ---------- вход ---------- */
@@ -373,7 +363,7 @@ async function createClinic(){const name=$('#cname').value.trim();if(!name)retur
 function openClinic(c){A.cid=c.id;A.role=c.role;A.name=c.name;ls.set('clinic',c.id);
   S.set=norm(c.settings);S.pats={};S.days={};S.month=null;S.sel=ls.get('sel_'+c.id,[]);draft=null;S.mode='db';
   $('#auth').hidden=true;$('#main').innerHTML='';note('Загрузка…');subscribe();subMonth(S.date.slice(0,7));
-  S.plans={};S.own=null;S.ownPay={};loadOwn();loadPlans().then(x=>{S.plans=x});loadPats().then(p=>{S.pats=p;refresh()}).catch(e=>{console.error(e);note('Не удалось загрузить пациентов')});render()}
+  S.plans={};loadPlans().then(x=>{S.plans=x});loadPats().then(p=>{S.pats=p;refresh()}).catch(e=>{console.error(e);note('Не удалось загрузить пациентов')});render()}
 async function signOut(){try{await sb.auth.signOut()}catch(e){}location.reload()}
 async function init(){if(!window.supabase){$('#note').textContent='Не удалось загрузить программу. Проверьте интернет и обновите страницу.';return}
   sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -484,7 +474,7 @@ async function openFast(){const ids=fastIds();openSheet(`<div class="shh"><h2>Ж
 function openPlansSheet(){S.plq='';openSheet(`<div class="shh"><h2>Планы лечения</h2><button class="ic" data-close aria-label="Закрыть">✕</button></div><input id="plq" type="search" placeholder="Поиск пациента" autocomplete="off" style="margin-top:6px"><div id="planl"><p class="muted">Загрузка…</p></div>`);loadPlanPays()}
 async function loadPlanPays(){const el=()=>$('#planl');if(el())el().innerHTML='<p class="muted">Загрузка…</p>';
   try{const[rows,pl]=await Promise.all([fetchAll(()=>sb.from('appointments').select('id,plan_id,paid').eq('clinic_id',A.cid).eq('deleted',false).neq('plan_id','').not('paid','is',null).order('id')),loadPlans()]);
-    S.plans=pl;const m={};rows.forEach(r=>{m[r.plan_id]=(m[r.plan_id]||0)+(+r.paid||0)});if(ownOn())Object.values(S.ownPay).forEach(o=>{if(o.planId)m[o.planId]=(m[o.planId]||0)+o.amount});S.planPaid=m;drawPlanList()}
+    S.plans=pl;const m={};rows.forEach(r=>{m[r.plan_id]=(m[r.plan_id]||0)+(+r.paid||0)});S.planPaid=m;drawPlanList()}
   catch(e){console.error(e);if(el())el().innerHTML='<p class="muted">Не удалось загрузить планы. Проверьте интернет.</p>'}}
 function drawPlanList(){const el=$('#planl');if(!el||!S.planPaid)return;const q=(S.plq||'').trim().toLowerCase(),dg=q.replace(/\D/g,'');
   const rows=Object.values(S.plans||{}).map(x=>{const p=S.pats[x.patientId];if(!p)return null;const paid=S.planPaid[x.id]||0;return{x,p,paid,left:x.total-paid}}).filter(Boolean)
@@ -512,15 +502,10 @@ const dfmt=k=>{const d=pk(k);return d.getDate()+' '+MONG[d.getMonth()]+(d.getFul
 async function loadMoney(){const f=S.mf,t=S.mt,el=()=>$('#mres');let rows;
   try{rows=await fetchAll(()=>sb.from('appointments').select('id,day,start_min,doctor,name,patient_id,paid,pay_method').eq('clinic_id',A.cid).eq('deleted',false).gte('day',f).lte('day',t).not('paid','is',null).order('day').order('start_min').order('id'))}
   catch(e){console.error(e);if(el())el().innerHTML=`<p class="muted">${/paid/.test(e.message||'')?'В базе ещё нет полей для оплаты. Выполните короткий SQL из инструкции и обновите страницу.':'Не удалось загрузить данные. Проверьте интернет.'}</p><button class="btn ghost" id="mreload">Повторить</button>`;return}
-  let orows=[];
-  if(ownOn()){try{await loadOwn();const ow=Object.entries(S.ownPay).filter(([,o])=>o.day>=f&&o.day<=t);
-      const ap={};for(let i=0;i<ow.length;i+=150){(ok(await sb.from('appointments').select('id,day,start_min,doctor,name,patient_id,deleted').eq('clinic_id',A.cid).in('id',ow.slice(i,i+150).map(x=>x[0])))||[]).forEach(r=>ap[r.id]=r)}
-      orows=ow.filter(([id])=>ap[id]&&!ap[id].deleted).map(([id,o])=>({...ap[id],day:o.day,paid:o.amount})).sort((x,y)=>x.day.localeCompare(y.day)||(+x.start_min)-(+y.start_min))}
-    catch(e){console.error(e)}}
-  if(S.mf!==f||S.mt!==t||!el())return;S.mrows=rows;S.orows=orows;drawMoney()}
+  if(S.mf!==f||S.mt!==t||!el())return;S.mrows=rows;drawMoney()}
 function drawMoney(){const el=$('#mres');if(!el||!S.mrows)return;const rows=S.mrows,f=S.mf,t=S.mt;
-  const dn=id=>{if(id===OWN)return S.own||'';const d=byId(docs(),id);return d?d.name:'Врач удалён из настроек'};
-  const ids=[...docs().map(d=>d.id),...new Set(rows.map(r=>r.doctor).filter(id=>!byId(docs(),id)))];if(ownOn())ids.push(OWN);
+  const dn=id=>{const d=byId(docs(),id);return d?d.name:'Врач удалён из настроек'};
+  const ids=[...docs().map(d=>d.id),...new Set(rows.map(r=>r.doctor).filter(id=>!byId(docs(),id)))];
   if(!ids.includes(S.md))S.md=ids[0];
   const per=f===t?dfmt(f):dfmt(f)+' – '+dfmt(t);
   const line=(a,b,c)=>`<div class="mrow"><div><b>${a}</b><small>${b}</small></div><span class="num">${c}</span></div>`;
@@ -528,11 +513,8 @@ function drawMoney(){const el=$('#mres');if(!el||!S.mrows)return;const rows=S.mr
   const pmName=k=>(PM.find(x=>x[0]===k)||[,'Способ не указан'])[1];
   const mine=rows.filter(r=>r.doctor===S.md);let tot=0;const bm={};
   mine.forEach(r=>{const v=+r.paid||0;tot+=v;const k=r.pay_method||'';const b=bm[k]||(bm[k]={n:0,s:0});b.n++;b.s+=v});
-  const chips=ids.length?`<div class="chips" style="margin-top:16px">${ids.map(id=>{const d=byId(docs(),id);return`<button class="chip${id===S.md?' on':''}" data-md="${esc(id)}"><i style="background:${id===OWN?'var(--coral)':d?col(d.color):'#d3d8dd'}"></i>${esc(dn(id))}</button>`}).join('')}</div>`:'<p class="muted">Врачи ещё не добавлены.</p>';
+  const chips=ids.length?`<div class="chips" style="margin-top:16px">${ids.map(id=>{const d=byId(docs(),id);return`<button class="chip${id===S.md?' on':''}" data-md="${esc(id)}"><i style="background:${d?col(d.color):'#d3d8dd'}"></i>${esc(dn(id))}</button>`}).join('')}</div>`:'<p class="muted">Врачи ещё не добавлены.</p>';
   if(!S.md){el.innerHTML=chips;return}
-  if(S.md===OWN){const o=S.orows||[],ot=o.reduce((x,r)=>x+(+r.paid||0),0),dd=id=>{const d=byId(docs(),id);return d?d.name:''};
-    el.innerHTML=`${chips}<div class="sec" style="margin-top:18px">${esc(S.own)}</div><div class="mtot" style="margin-top:4px">${eur(ot)}</div><p class="muted" style="margin:0">${esc(per)} · ${vis(o.length)} · наличные</p><p class="muted" style="margin:4px 0 0;font-size:12.5px">Отдельно от кассы клиники. Эти суммы видите только вы.</p>
-    ${o.length?`<div class="sec">Оплаты</div>${o.map(r=>line(esc(r.name||(S.pats[r.patient_id]||{}).name||'Без имени'),esc((f===t?'':dfmt(r.day)+', ')+hm(+r.start_min)+(dd(r.doctor)?' · '+dd(r.doctor):'')),eur(r.paid))).join('')}`:'<div class="empty">За выбранный период оплат нет.</div>'}`;return}
   const pmRows=[...PM.map(x=>x[0]),''].filter(k=>bm[k]).map(k=>line(esc(pmName(k)),vis(bm[k].n),eur(bm[k].s))).join('');
   const list=mine.length<=400?mine.map(r=>line(esc(r.name||(S.pats[r.patient_id]||{}).name||'Без имени'),esc((f===t?'':dfmt(r.day)+', ')+hm(+r.start_min)+(r.pay_method?' · '+pmName(r.pay_method):'')),eur(r.paid))).join(''):'<p class="muted">Слишком много оплат для списка, сузьте период.</p>';
   el.innerHTML=`${chips}<div class="sec" style="margin-top:18px">${esc(dn(S.md))}</div><div class="mtot" style="margin-top:4px">${eur(tot)}</div><p class="muted" style="margin:0">${esc(per)} · ${vis(mine.length)} с оплатой</p>
@@ -648,7 +630,6 @@ let form=null;
 function openAppt(a,preset){const st=S.set;const isNew=!a;
   form=a?{...a,start:+a.start,dur:+a.dur}:{id:uid(),date:S.date,doctor:(preset&&preset.doctor)||(visDocs().find(d=>docHours(d,S.date))||visDocs()[0])?.id,start:(preset&&preset.start)??st.start,dur:30,status:st.statuses[0]?.id||'',label:'',comment:'',patientId:(preset&&preset.patientId)||'',name:'',phone:''};
   form.oldDate=a?a.date:null;
-  if(ownOn()&&S.ownPay[form.id]){form.paid=S.ownPay[form.id].amount;form.payMethod=OWN}
   if(a&&form.patientId)touchRecent(form.patientId);
   if(form.patientId&&S.pats[form.patientId]){const p=S.pats[form.patientId];form.name=p.name;form.phone=p.phone||'';if(isNew)form.label=p.label||''}
   else if(a){form.name=pName(a);form.phone=pPhone(a)}
@@ -667,7 +648,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Что делаем</span></label><div class="chips" id="fsv"><button class="chip${!form.service?' on':''}" data-v="">Не указано</button>${(st.services||[]).map(x=>`<button class="chip svch${x.id===form.service?' on':''}" data-v="${esc(x.id)}">${svcIcon(x.icon,col(x.color))}${esc(x.name)}</button>`).join('')}</div>
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
-  ${isAdmin()?`<label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}${ownOn()?`<button class="chip${form.payMethod===OWN?' on':''}" data-v="${OWN}"><i style="background:var(--coral)"></i>${esc(S.own)}</button>`:''}</div>${ownOn()?`<p class="muted" id="fpmh" style="font-size:12.5px;margin:6px 0 0"${form.payMethod===OWN?'':' hidden'}>Наличные. Считается отдельно от кассы клиники, видите только вы.</p>`:''}`:''}
+  ${isAdmin()?`<label class="f"><span>Оплачено за визит, €</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
   ${isNew?'':`<p class="muted" style="font-size:12.5px;margin:12px 0 0">${form.created?'Создана: '+esc(dtm(form.created)):''}${form.updated&&Math.abs(form.updated-form.created)>60000?' · Изменена: '+esc(dtm(form.updated)):''}</p>`}
   </div>
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div></div>`);
@@ -696,8 +677,7 @@ async function saveAppt(){if(!ready())return;const st=S.set;
   const pv=$('#fpaid')?$('#fpaid').value.trim().replace(/\s/g,'').replace(',','.'):'';
   if(pv!==''&&!/^\d+(\.\d{1,2})?$/.test(pv)){toast('Сумма: только цифры, например 45 или 45,50');$('#fpaid').focus();return}
   if($('#fplan'))a.planId=$('#fplan').value;else if(form.planId)a.planId=form.planId;
-  const own=ownOn()&&form.payMethod===OWN,amt=pv===''?null:Math.round(parseFloat(pv)*100)/100;
-  if(isAdmin()&&(pv!==''||form.paid!=null||form.payMethod)){if(own){a.paid=null;a.payMethod=''}else{a.paid=amt;a.payMethod=a.paid==null?'':(form.payMethod||'')}}
+  if(isAdmin()&&(pv!==''||form.paid!=null||form.payMethod)){a.paid=pv===''?null:Math.round(parseFloat(pv)*100)/100;a.payMethod=a.paid==null?'':(form.payMethod||'')}
   const dc=byId(docs(),a.doctor),wh=dc&&docHours(dc,a.date);
   if(dc&&!wh&&!await ask(`${dc.name} в этот день не работает. Записать всё равно?`,'Записать'))return;
   if(wh&&(a.start<wh[0]||a.start+a.dur>wh[1])&&!await ask(`Время вне рабочих часов врача (${hm(wh[0])}–${hm(wh[1])}). Записать всё равно?`,'Записать'))return;
@@ -708,8 +688,6 @@ async function saveAppt(){if(!ready())return;const st=S.set;
   try{if(!a.patientId){a.patientId=uid();await api.putPat({id:a.patientId,name,phone,label:a.label,note:'',created:Date.now()})}
     else{const p=S.pats[a.patientId];if(p&&(p.name!==name||(p.phone||'')!==phone))await api.putPat({...p,name,phone})}
     await api.putAppt(a);
-    if(ownOn()){try{if(own&&amt!=null)await api.putOwn(a.id,a.date,amt,a.planId);else if(S.ownPay[a.id])await api.delOwn(a.id)}
-      catch(e){console.error(e);toast('Запись сохранена, но сумма личной практики не сохранилась. Откройте запись и сохраните ещё раз.');closeSheet();return}}
     closeSheet();if(a.date!==S.date){setDate(a.date);toast('Запись перенесена')}else toast('Запись сохранена')}
   catch(e){if(/service/.test(e&&e.message||''))toast('В базе ещё нет поля «Что делаем». Выполните короткий SQL из чата.');else fail(e);btn.disabled=false;btn.textContent='Сохранить'}}
 
@@ -745,11 +723,11 @@ function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',n
   openPat.v=null;
   if(!isNew)api.patAppts(p.id).then(v=>{openPat.v=v;redrawPlans();
     v.sort((x,y)=>(y.date+pad(y.start)).localeCompare(x.date+pad(x.start)));const el=$('#phist');if(!el)return;
-    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${a.service&&byId(S.set.services||[],a.service)?' · '+esc(byId(S.set.services,a.service).name):''}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(eur(a.paid)):''}${ownOn()&&S.ownPay[a.id]?' · '+esc(eur(S.ownPay[a.id].amount))+' (личная практика)':''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
+    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${a.service&&byId(S.set.services||[],a.service)?' · '+esc(byId(S.set.services,a.service).name):''}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(eur(a.paid)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
 
 function redrawPlans(){const el=$('#pplans'),pid=$('#shc').dataset.pid;if(!el||!pid||!openPat.v)return;const pl=patPlans(pid);
   if(!pl.length){el.innerHTML='<p class="muted" style="margin:0">Планов пока нет. Добавьте план с общей стоимостью лечения, и оплаты по визитам будут вычитаться из неё.</p>';return}
-  el.innerHTML=pl.map((x,i)=>{const paid=openPat.v.filter(a=>a.planId===x.id&&a.paid!=null).reduce((t,a)=>t+a.paid,0)+(ownOn()?openPat.v.filter(a=>a.planId===x.id&&S.ownPay[a.id]).reduce((t,a)=>t+S.ownPay[a.id].amount,0):0),left=x.total-paid,pc=x.total>0?Math.min(100,paid/x.total*100):0;
+  el.innerHTML=pl.map((x,i)=>{const paid=openPat.v.filter(a=>a.planId===x.id&&a.paid!=null).reduce((t,a)=>t+a.paid,0),left=x.total-paid,pc=x.total>0?Math.min(100,paid/x.total*100):0;
     return`<button class="plan" data-plan="${esc(x.id)}"><div class="pl1"><b>${esc(x.name||('План '+(i+1)))}</b>${i===0?'<small class="mt">основной</small>':''}<span class="num">${eur(x.total)}</span></div><div class="pbar"><i style="width:${pc}%"></i></div><div class="pl2"><span>Оплачено ${eur(paid)}</span><b style="color:${left>0?'var(--coral)':'var(--acc)'}">${left>0?'Осталось '+eur(left):left<0?'Переплата '+eur(-left):'Оплачен полностью'}</b></div></button>`}).join('')}
 async function editPlan(id){const pid=$('#shc').dataset.pid;const x=id?S.plans[id]:null;const n=patPlans(pid).length;
   const r=await dlg(`<p style="font-weight:700;margin:6px 0 4px">${x?'План лечения':'Новый план лечения'}</p><label class="f"><span>Название</span><input id="plname" value="${esc(x?x.name:(n?'':'Основной план'))}" placeholder="Например, верхняя челюсть"></label><label class="f"><span>Общая стоимость, €</span><input id="pltot" inputmode="decimal" value="${x?esc(String(x.total).replace('.',',')):''}" placeholder="12000"></label><div class="acts">${x?'<button class="btn red" data-dlg="del">Удалить</button>':''}<button class="btn ghost" data-dlg="0">Отмена</button><button class="btn" data-dlg="ok">Сохранить</button></div>`);
@@ -798,7 +776,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
   if(t.closest('#fsv')){form.service=ds.v;document.querySelectorAll('#fsv .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
-  if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));if($('#fpmh'))$('#fpmh').hidden=form.payMethod!==OWN;return}
+  if(t.closest('#fpm')){form.payMethod=form.payMethod===ds.v?'':ds.v;document.querySelectorAll('#fpm .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===form.payMethod));return}
   if(ds.mr){[S.mf,S.mt]=ds.mr.split('|');return renderMoney()}
   if(t.id==='mreload')return loadMoney();
   if(ds.md){S.md=ds.md;return drawMoney()}
