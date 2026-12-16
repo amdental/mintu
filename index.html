@@ -140,6 +140,10 @@ nav.tabs svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1
 .pal{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin:12px 0}.pal button{aspect-ratio:1;border-radius:12px}
 .hist{margin-top:8px}.hist button{display:flex;gap:10px;width:100%;text-align:left;padding:8px 0;border-bottom:1px solid var(--line);align-items:center;font-size:14px;min-height:44px}
 .hist i{width:10px;height:10px;border-radius:50%;flex:none}
+.vh{margin-top:12px;background:var(--bg2);border-radius:14px;padding:10px 12px}.vhh{display:flex;align-items:center;gap:8px;font-size:14px}.vhh b{flex:1}.vhh button{color:var(--acc);font-weight:700;font-size:13.5px;min-height:32px}
+.vr{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px;align-items:flex-start}.vr:first-of-type{border-top:0}.vr i{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px}.vr div{min-width:0;flex:1}.vr small{display:block;color:var(--mute);font-size:12.5px}.vr .vc{color:var(--ink);font-style:italic;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.vr .tg{font-size:11.5px;font-weight:700;color:var(--acc);margin-left:6px}.vr.fut .tg{color:var(--coral)}
+.hist .vr{align-items:flex-start;width:100%;text-align:left;border-top:0;border-bottom:1px solid var(--line);padding:8px 0;min-height:44px}button.vr{color:inherit}
+.vmore{width:100%;margin-top:4px;color:var(--acc);font-weight:700;font-size:13.5px;min-height:36px}
 .muted{color:var(--mute);font-size:14px}
 #toast{position:fixed;left:50%;bottom:120px;transform:translateX(-50%);background:var(--bar);color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;max-width:90vw}
 #toast[hidden]{display:none}
@@ -302,7 +306,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612151000';
+const APP_V='202612161100';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -634,7 +638,7 @@ async function saveSetWith(fn){const s=await api.freshSet();fn(s);await api.putS
 let form=null;
 function openAppt(a,preset){const st=S.set;const isNew=!a;
   form=a?{...a,start:+a.start,dur:+a.dur}:{id:uid(),date:S.date,doctor:(preset&&preset.doctor)||(visDocs().find(d=>docHours(d,S.date))||visDocs()[0])?.id,start:(preset&&preset.start)??st.start,dur:30,status:st.statuses[0]?.id||'',label:'',comment:'',patientId:(preset&&preset.patientId)||'',name:'',phone:''};
-  form.oldDate=a?a.date:null;
+  form.oldDate=a?a.date:null;drawHist.pid=null;drawHist.v=null;
   if(a&&form.patientId)touchRecent(form.patientId);
   if(form.patientId&&S.pats[form.patientId]){const p=S.pats[form.patientId];form.name=p.name;form.phone=p.phone||'';if(isNew)form.label=p.label||''}
   else if(a){form.name=pName(a);form.phone=pPhone(a)}
@@ -645,7 +649,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <div class="fgrid"><div class="fcol">
   <label class="f"><span>Пациент: найти по имени или телефону</span><input id="fq" autocomplete="off" placeholder="Начните вводить…" value="${form.patientId?'':''}"></label><div class="pm" id="fm"></div>
   <div id="fsel" class="muted" style="margin-top:6px"></div><div id="frec"></div>
-  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div><div id="fsug"></div>
+  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div><div id="fsug"></div><div id="fhist"></div>
   <div class="row"><label class="f"><span>Врач</span><select id="fdoc">${docs().map(d=>`<option value="${esc(d.id)}"${d.id===form.doctor?' selected':''}>${esc(d.name)}${d.role?' · '+esc(d.role):''}</option>`).join('')}</select></label><label class="f"><span>Дата</span><input id="fdate" type="date" value="${form.date}"></label></div>
   <div class="row"><label class="f"><span>Время</span><select id="fstart">${to}</select></label><label class="f"><span>Длительность</span><select id="fdur">${dd.map(x=>`<option value="${x}"${x===form.dur?' selected':''}>${x<60?x+' мин':Math.floor(x/60)+' ч'+(x%60?' '+x%60+' мин':'')}</option>`).join('')}</select></label></div>
   <label class="f"><span>Комментарий к визиту</span><textarea id="fcom">${esc(form.comment)}</textarea></label>
@@ -669,7 +673,20 @@ function recentPats(n){const sc={},up=(id,t)=>{if(id&&t&&(!sc[id]||sc[id]<t))sc[
   return Object.entries(sc).filter(([id])=>S.pats[id]).sort((a,b)=>b[1]-a[1]).slice(0,n).map(([id])=>S.pats[id])}
 function drawRec(){const w=$('#frec');if(!w||!form)return;if(form.patientId||$('#fq').value.trim()){w.innerHTML='';return}
   const r=recentPats(8);w.innerHTML=r.length?`<div class="rec"><span>Недавние пациенты</span><div>${r.map(p=>`<button data-pm="${esc(p.id)}"><b>${esc(p.name)}</b>${p.phone?`<small>${esc(p.phone)}</small>`:''}</button>`).join('')}</div></div>`:''}
-function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.';drawRec()}
+function showSel(){const p=form.patientId&&S.pats[form.patientId];$('#fsel').innerHTML=p?`Выбран пациент из списка · <button style="color:var(--acc);font-weight:700;min-height:32px" id="funsel">записать другого</button>`:'Если пациента нет в списке, он будет создан при сохранении.';drawRec();drawHist()}
+/* история визитов пациента в окне записи */
+function drawHist(){const w=$('#fhist');if(!w||!form)return;const pid=form.patientId;if(!pid||!S.pats[pid]){w.innerHTML='';drawHist.v=null;return}
+  if(drawHist.v&&drawHist.pid===pid)return renderHist();
+  drawHist.v=null;drawHist.pid=pid;form.histAll=false;w.innerHTML='<div class="vh"><div class="vhh"><b>История визитов</b></div><p class="muted" style="margin:6px 0 0">Загрузка…</p></div>';
+  api.patAppts(pid).then(v=>{if(!form||form.patientId!==pid||drawHist.pid!==pid)return;drawHist.v=v;renderHist()})
+    .catch(()=>{const el=$('#fhist');if(el&&form&&form.patientId===pid)el.innerHTML='<div class="vh"><p class="muted" style="margin:0">Не удалось загрузить историю визитов.</p></div>'})}
+function visitRow(a,tag,attr){const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),sv=a.service&&byId(S.set.services||[],a.service),dt=pk(a.date),tg=tag?`<span class="tg">${tag}</span>`:'',x=attr?'button':'div';
+  return`<${x} class="vr${a.date>today()?' fut':''}"${attr?' '+attr:''}><i style="background:${s?col(s.color):'#8a94a6'}"></i><div><b>${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</b>${tg}<small>${[dc?esc(dc.name):'',sv?esc(sv.name):'',s?esc(s.name):'',a.paid!=null&&isAdmin()?esc(money(a.paid,a.payMethod)):''].filter(Boolean).join(' · ')}</small>${a.comment?`<small class="vc">${esc(a.comment)}</small>`:''}</div></${x}>`}
+function renderHist(){const w=$('#fhist');if(!w||!form||!drawHist.v)return;const td=today(),pid=form.patientId;
+  const v=drawHist.v.filter(a=>a&&a.date).slice().sort((x,y)=>(y.date+pad(+y.start)).localeCompare(x.date+pad(+x.start)));
+  const fut=v.filter(a=>a.date>td).reverse(),list=[...fut,...v.filter(a=>a.date<=td)],shown=form.histAll?list:list.slice(0,Math.max(form.oldDate?4:2,fut.length+2));
+  const row=a=>visitRow(a,a.id===form.id?'эта запись':a.date>td?'предстоит':'');
+  w.innerHTML=`<div class="vh"><div class="vhh"><b>История визитов${v.length?' · '+v.length:''}</b><button data-popen="${esc(pid)}">Карточка пациента</button></div>${v.length?shown.map(row).join(''):'<p class="muted" style="margin:6px 0 0">Визитов пока нет, это первый.</p>'}${list.length>shown.length?`<button class="vmore" id="fhall">Показать все визиты (${list.length})</button>`:''}</div>`}
 function choosePat(id){const p=S.pats[id];if(!p)return;touchRecent(id);if($('#fsug'))$('#fsug').innerHTML='';form.patientId=id;$('#fname').value=p.name||'';$('#fphone').value=p.phone||'';$('#fq').value='';$('#fm').innerHTML='';
   if(p.label&&!form.labelTouched){form.label=p.label;document.querySelectorAll('#flb .chip').forEach(c=>c.classList.toggle('on',c.dataset.v===p.label))}form.planId=undefined;showSel();drawPlanSel()}
 async function saveAppt(){if(!ready())return;const st=S.set;
@@ -728,7 +745,7 @@ function openPat(id){const p=id?S.pats[id]:{id:uid(),name:'',phone:'',label:'',n
   openPat.v=null;
   if(!isNew)api.patAppts(p.id).then(v=>{openPat.v=v;redrawPlans();
     v.sort((x,y)=>(y.date+pad(y.start)).localeCompare(x.date+pad(x.start)));const el=$('#phist');if(!el)return;
-    el.innerHTML=v.length?v.map(a=>{const s=byId(S.set.statuses,a.status),dc=byId(docs(),a.doctor),dt=pk(a.date);return`<button data-go="${esc(a.date)}"><i style="background:${s?col(s.color):'#8a94a6'}"></i><span style="white-space:nowrap">${dt.getDate()} ${MONG[dt.getMonth()]} ${dt.getFullYear()}, ${hm(+a.start)}</span><span class="muted">${esc(dc?dc.name:'')}${a.service&&byId(S.set.services||[],a.service)?' · '+esc(byId(S.set.services,a.service).name):''}${s?' · '+esc(s.name):''}${a.paid!=null&&isAdmin()?' · '+esc(money(a.paid,a.payMethod)):''}</span></button>`}).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
+    el.innerHTML=v.length?v.map(a=>visitRow(a,a.date>today()?'предстоит':'',`data-go="${esc(a.date)}"`)).join(''):'<p class="muted">Визитов пока нет.</p>'}).catch(()=>{const el=$('#phist');if(el)el.innerHTML='<p class="muted">Не удалось загрузить визиты.</p>'})}
 
 function redrawPlans(){const el=$('#pplans'),pid=$('#shc').dataset.pid;if(!el||!pid||!openPat.v)return;const pl=patPlans(pid);
   if(!pl.length){el.innerHTML='<p class="muted" style="margin:0">Планов пока нет. Добавьте план с общей стоимостью лечения, и оплаты по визитам будут вычитаться из неё.</p>';return}
@@ -808,6 +825,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,[da
   if(ds.dhday){closeSheet();return dayHours(ds.dhday)}
   if(ds.pm)return choosePat(ds.pm);
   if(ds.popen){closeSheet();return openPat(ds.popen)}
+  if(t.id==='fhall'){form.histAll=true;return renderHist()}
   if(t.id==='funsel'){form.patientId='';form.planId=undefined;drawPlanSel();$('#fname').value='';$('#fphone').value='';showSel();return $('#fq').focus()}
   if(t.closest('#fsv')){form.service=ds.v;document.querySelectorAll('#fsv .chip').forEach(c=>c.classList.toggle('on',c===t));return}
   if(t.closest('#fst')){form.status=ds.v;document.querySelectorAll('#fst .chip').forEach(c=>c.classList.toggle('on',c===t));return}
