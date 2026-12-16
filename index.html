@@ -306,7 +306,7 @@ async function backup(local){if(!isAdmin())return;const toDrive=!local&&!!S.set.
   finally{btns.forEach((x,i)=>{if(x.isConnected){x.disabled=false;x.textContent=lbl[i]}})}}
 function bkCheck(){const el=$('#bkbar');if(!el)return;const last=S.set.lastBackup?Date.parse(S.set.lastBackup):0,due=S.view==='settings'&&isAdmin()&&A.cid&&Date.now()-last>7*864e5&&ls.get('bksnooze_'+A.cid,0)<Date.now();
   if(due&&S.set.gcid)loadGis().catch(()=>{});el.hidden=!due;if(due)el.innerHTML=`<span>${last?'Прошла неделя с последней резервной копии.':'Резервной копии ещё нет.'} ${S.set.gcid?'Сохраните её в Google Drive.':'Скачайте и сохраните её в Google Drive.'}</span><button class="pill" id="bkdl2">${S.set.gcid?'Сохранить в Drive':'Скачать копию'}</button><button class="x" id="bksn" aria-label="Напомнить завтра">Завтра</button>`}
-const APP_V='202612161100';
+const APP_V='202612161110';
 async function verCheck(){try{const r=await fetch('version.txt?'+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.text()).trim();
   if(v&&v!==APP_V&&$('#sheet').hidden&&$('#dlg').hidden&&!(S.view==='settings'&&draft)){location.reload()}}catch(e){}}
 setInterval(verCheck,3*60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)verCheck()});setTimeout(verCheck,5000);
@@ -649,7 +649,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <div class="fgrid"><div class="fcol">
   <label class="f"><span>Пациент: найти по имени или телефону</span><input id="fq" autocomplete="off" placeholder="Начните вводить…" value="${form.patientId?'':''}"></label><div class="pm" id="fm"></div>
   <div id="fsel" class="muted" style="margin-top:6px"></div><div id="frec"></div>
-  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div><div id="fsug"></div><div id="fhist"></div>
+  <div class="row"><label class="f"><span>Имя и фамилия</span><input id="fname" value="${esc(form.name)}" autocomplete="off"></label><label class="f"><span>Телефон</span><input id="fphone" type="tel" value="${esc(form.phone)}" placeholder="+371 2…" autocomplete="off"></label></div><div id="fsug"></div>
   <div class="row"><label class="f"><span>Врач</span><select id="fdoc">${docs().map(d=>`<option value="${esc(d.id)}"${d.id===form.doctor?' selected':''}>${esc(d.name)}${d.role?' · '+esc(d.role):''}</option>`).join('')}</select></label><label class="f"><span>Дата</span><input id="fdate" type="date" value="${form.date}"></label></div>
   <div class="row"><label class="f"><span>Время</span><select id="fstart">${to}</select></label><label class="f"><span>Длительность</span><select id="fdur">${dd.map(x=>`<option value="${x}"${x===form.dur?' selected':''}>${x<60?x+' мин':Math.floor(x/60)+' ч'+(x%60?' '+x%60+' мин':'')}</option>`).join('')}</select></label></div>
   <label class="f"><span>Комментарий к визиту</span><textarea id="fcom">${esc(form.comment)}</textarea></label>
@@ -658,6 +658,7 @@ function openAppt(a,preset){const st=S.set;const isNew=!a;
   <label class="f"><span>Статус визита</span></label><div class="chips" id="fst">${st.statuses.map(s=>`<button class="chip${s.id===form.status?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   <label class="f"><span>Метка (цвет карточки)</span></label><div class="chips" id="flb"><button class="chip${!form.label?' on':''}" data-v=""><i style="background:#e3e8ec"></i>Без метки</button>${st.labels.map(s=>`<button class="chip${s.id===form.label?' on':''}" data-v="${esc(s.id)}"><i style="background:${col(s.color)}"></i>${esc(s.name)}</button>`).join('')}</div>
   ${isAdmin()?`<label class="f"><span id="fpaidl">Оплачено за визит, ${form.payMethod==='usd'?'$':'€'}</span><input id="fpaid" inputmode="decimal" autocomplete="off" placeholder="не оплачено" value="${form.paid!=null?esc(String(form.paid).replace('.',',')):''}"></label><div id="fplanw"></div><div class="chips" id="fpm" style="margin-top:8px">${PM.map(([v,l])=>`<button class="chip${form.payMethod===v?' on':''}" data-v="${v}">${l}</button>`).join('')}</div>`:''}
+  <div id="fhist"></div>
   ${isNew?'':`<p class="muted" style="font-size:12.5px;margin:12px 0 0">${form.created?'Создана: '+esc(dtm(form.created)):''}${form.updated&&Math.abs(form.updated-form.created)>60000?' · Изменена: '+esc(dtm(form.updated)):''}</p>`}
   </div>
   <div class="acts">${isNew?'':'<button class="btn red" id="fdel">Удалить</button>'}<button class="btn" id="fsave">Сохранить</button></div></div>`);
